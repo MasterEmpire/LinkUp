@@ -1,0 +1,208 @@
+:root, html.theme-light {
+    --bg-color: #e0e0e0;
+    --page-bg: #ffffff;
+    --text-color: #000000;
+    --accent: #007bff;
+    --border: #cccccc;
+    --book-border: #000000;
+}
+html.theme-dark {
+    --bg-color: #0d0d0d;
+    --page-bg: #141416;
+    --text-color: #f3f4f6;
+    --accent: #42d7b8;
+    --border: rgba(255, 255, 255, 0.12);
+    --book-border: rgba(255, 255, 255, 0.28);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+    margin: 0; padding: 0;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+#book-layer {
+    position: relative;
+    width: 794px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 40px;
+    padding: 40px 0 110px 0;
+}
+.reader-root.theme-dark #book-layer .page-canvas,
+.reader-root.theme-light #book-layer .page-canvas {
+    color: var(--text-color) !important;
+    background-color: var(--page-bg) !important;
+}
+.page-wrapper {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    position: relative;
+    content-visibility: auto;
+    contain-intrinsic-size: 794px 1123px;
+}
+.page-canvas {
+    background-color: var(--page-bg);
+    color: var(--text-color);
+    width: 794px;
+    min-height: 1123px;
+    padding: 60px 70px 40px 70px;
+    box-sizing: border-box;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    font-family: 'Times New Roman', Times, 'Nyala', 'Kefa', 'Abyssinica SIL', serif;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    position: relative;
+}
+.page-canvas * { user-select: text !important; -webkit-user-select: text !important; -webkit-touch-callout: none !important; }
+.page-canvas *::selection { background: rgba(66, 215, 184, 0.4) !important; color: inherit !important; }
+.manual-flag { position: absolute; top: 0; right: 0; background: #ff4757; color: white; padding: 6px 15px; font-size: 12px; font-weight: bold; border-bottom-left-radius: 8px; z-index: 100; font-family: sans-serif; }
+
+.book-block { width: 100%; margin-bottom: 14px; line-height: 1.55; text-align: justify; font-size: 15.5px; hyphens: auto; }
+.book-block.type-paragraph .book-block-body { text-indent: 1.6em; }
+.book-block.type-paragraph:first-of-type .book-block-body,
+.block-target-wrapper:first-child .book-block.type-paragraph .book-block-body { text-indent: 0; }
+.book-block.type-header .book-block-body,
+.book-block.type-sub-header .book-block-body,
+.book-block.type-term-header .book-block-body { text-indent: 0 !important; font-weight: 700; font-size: 1.15rem; margin: 18px 0 8px 0; font-family: sans-serif; color: var(--text-color); }
+.book-block-title { font-size: 1.15rem; font-weight: 700; margin: 18px 0 8px 0; font-family: sans-serif; color: var(--text-color); }
+.book-block-label { font-weight: 700; margin-right: 8px; color: var(--accent); opacity: 0.9; }
+.book-block-number { display: inline-block; font-family: monospace; font-weight: 700; font-size: 0.95em; color: var(--accent); margin-right: 8px; }
+.book-block.type-unit-header, .book-block.type-chapter-header, .book-block.type-chapter-title, .chapter-header { text-align: center; margin: 32px 0 24px 0; padding-bottom: 16px; border-bottom: 1.5px solid var(--border); width: 100%; }
+.book-block.type-unit-header .book-block-label, .book-block.type-chapter-header .book-block-label { display: block; font-family: sans-serif; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: var(--accent); margin-bottom: 6px; text-align: center; }
+.book-block.type-unit-header .book-block-title, .book-block.type-chapter-header .book-block-title { font-size: 1.6rem; font-weight: 800; margin: 4px 0 8px 0; line-height: 1.25; text-align: center; }
+.book-block-hours { display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-color); opacity: 0.7; font-style: italic; margin-top: 4px; text-align: center; }
+.book-box-container { border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); border-radius: 12px; padding: 16px 20px; margin: 20px 0; }
+.book-box-container:has(> .book-block-icon), .book-block:has(> .book-block-icon) { display: flex; flex-direction: row; gap: 16px; align-items: flex-start; }
+.book-block-icon { flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin-top: 4px; }
+.book-block-icon img { width: 44px; height: auto; max-height: 56px; object-fit: contain; }
+.book-block-content { flex: 1; min-width: 0; }
+.book-box-title { font-weight: 700; font-size: 1rem; margin-bottom: 8px; color: var(--accent); font-family: sans-serif; }
+.book-graphic-container { width: 100%; display: flex; flex-direction: column; align-items: center; margin: 16px 0; }
+.book-graphic-img { width: auto; max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 4px; }
+.book-cover-container img, .glaf-trio-item img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+.book-graphic-caption { font-size: 13px; font-style: italic; margin-top: 8px; color: var(--text-color); opacity: 0.8; }
+.book-list-container { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; padding-left: 12px; }
+.book-list-item { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; font-size: 15px; }
+.book-bullet-char { flex-shrink: 0; color: var(--accent); opacity: 0.85; font-weight: bold; }
+.book-bullet-img { width: 16px; height: 16px; object-fit: contain; flex-shrink: 0; margin-top: 3px; }
+.book-table-wrapper { width: 100%; margin: 16px 0; overflow-x: auto; }
+.book-table { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--text-color); }
+.book-table th, .book-table td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+.book-table th { background: rgba(255, 255, 255, 0.05); font-weight: 700; }
+.book-argument-block { margin: 18px auto; width: fit-content; min-width: 260px; text-align: left; line-height: 1.6; display: flex; flex-direction: column; align-items: flex-start; }
+.book-argument-premise { width: 100%; padding: 0 10px; }
+.book-argument-line { border: none; border-top: 1px solid var(--text-color); margin: 6px 0; width: 100%; opacity: 0.8; }
+.book-argument-conclusion { width: 100%; padding: 0 10px; font-weight: 600; }
+.book-footer { margin-top: auto; padding-top: 20px; height: 40px; width: 100%; display: flex; align-items: center; justify-content: space-between; font-size: 14px; opacity: 0.7; }
+.ai-btn-inline { display: inline-block; width: auto; background: rgba(66, 215, 184, 0.08); border: 1px solid rgba(66, 215, 184, 0.35); border-radius: 12px; padding: 2px 8px; font-size: 12px; color: var(--accent); font-family: sans-serif; font-weight: 600; margin-left: 8px; }
+.block-target-wrapper { padding: 6px; margin: -6px; }
+.block-target-wrapper.is-spacer-wrapper { flex: 1 1 auto !important; min-height: 20px; width: 100%; display: flex; flex-direction: column; }
+.block-target-wrapper.is-footer-wrapper, .block-target-wrapper:has(> .book-footer), .block-target-wrapper:has(> [class*="-footer"]) { margin-top: auto !important; width: 100%; display: flex; flex-direction: column; }
+.block-target-wrapper:has(> [class*="-cover-container"]), .block-target-wrapper:has(> .history-cover-frame) { flex: 1 1 auto; width: 100%; display: flex; flex-direction: column; }
+
+.math-fraction { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 0.86em; margin: 0 2px; }
+.math-fraction .numerator { border-bottom: 1px solid currentColor; padding: 0 3px; }
+.math-fraction .denominator { padding: 0 3px; }
+.chem-isotope { display: inline-flex; flex-direction: column-reverse; vertical-align: middle; font-size: 0.65em; line-height: 1; text-align: right; margin-right: 1px; }
+.math-vec, .math-hat { display: inline-flex; flex-direction: column; align-items: center; line-height: 0.85; vertical-align: baseline; }
+.vec-arrow, .hat-accent { font-size: 0.7em; margin-bottom: -2px; }
+.math-sqrt { display: inline-flex; align-items: center; }
+.sqrt-stem { border-top: 1px solid currentColor; padding: 0 2px; }
+.chem-cancel { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.chem-arrow-wrap { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 4px; }
+.chem-arrow-cond { font-size: 0.72em; line-height: 1; }
+.math-eval-bracket, .math-eval-bar { display: inline-flex; align-items: center; vertical-align: middle; }
+.eval-limits { display: inline-flex; flex-direction: column; font-size: 0.65em; line-height: 1.05; margin-left: 2px; }
+.math-piecewise-cases { display: inline-flex; align-items: center; vertical-align: middle; gap: 4px; }
+.math-piecewise-cases .case-brace { font-size: 2em; line-height: 1; font-weight: 300; }
+.math-piecewise-cases .case-rows { display: flex; flex-direction: column; font-size: 0.9em; }
+
+.reader-root.theme-dark #book-layer .academic-box,
+.reader-root.theme-dark #book-layer .definition-highlight,
+.reader-root.theme-dark #book-layer .appetizer-block,
+.reader-root.theme-dark #book-layer .anthro-outcomes-box:not(.borderless),
+.reader-root.theme-dark #book-layer .anthro-table.grey-theme th,
+.reader-root.theme-dark #book-layer .entre-reflection-box,
+.reader-root.theme-dark #book-layer .entre-likert-table th,
+.reader-root.theme-dark #book-layer .emte-outcomes-box,
+.reader-root.theme-dark #book-layer .geog-objectives-box,
+.reader-root.theme-dark #book-layer .geog-table th,
+.reader-root.theme-dark #book-layer .snie-brainstorm-box,
+.reader-root.theme-dark #book-layer .snie-reflection-box,
+.reader-root.theme-dark #book-layer .snie-table th,
+.reader-root.theme-dark #book-layer .biol-selftest-box,
+.reader-root.theme-dark #book-layer .biol-activity-box,
+.reader-root.theme-dark #book-layer .biol-prompt-bar,
+.reader-root.theme-dark #book-layer .biol-remember-box,
+.reader-root.theme-dark #book-layer .biol-summary-box,
+.reader-root.theme-dark #book-layer .biol-note-box,
+.reader-root.theme-dark #book-layer .biol-table th,
+.reader-root.theme-dark #book-layer .biol-cover-overview,
+.reader-root.theme-dark #book-layer .chem-callout-box,
+.reader-root.theme-dark #book-layer .chem-table th,
+.reader-root.theme-dark #book-layer .chem-equation-box.boxed,
+.reader-root.theme-dark #book-layer .chem-orbital-diagram,
+.reader-root.theme-dark #book-layer .phys-table.grid-theme th,
+.reader-root.theme-dark #book-layer .math-def-box,
+.reader-root.theme-dark #book-layer .math-exercise-box,
+.reader-root.theme-dark #book-layer .math-table th,
+.reader-root.theme-dark #book-layer .econ-table.shaded-header th,
+.reader-root.theme-dark #book-layer .univ-table th,
+.reader-root.theme-dark #book-layer .univ-canvas-placeholder,
+.reader-root.theme-dark #book-layer .flen2-activity-box,
+.reader-root.theme-dark #book-layer .flen2-note-box,
+.reader-root.theme-dark #book-layer .flen2-wordbank-box,
+.reader-root.theme-dark #book-layer .flen2-table.shaded th,
+.reader-root.theme-dark #book-layer .flen-note-box,
+.reader-root.theme-dark #book-layer .flen-gap-tag,
+.reader-root.theme-dark #book-layer .flen-table.shaded th {
+    background: rgba(255, 255, 255, 0.06) !important;
+}
+.reader-root.theme-dark #book-layer .chem-check-learning-box,
+.reader-root.theme-dark #book-layer .chem-brainstorm-box,
+.reader-root.theme-dark #book-layer .chem-everyday-box,
+.reader-root.theme-dark #book-layer .mced-table.orange-theme th:not(.solid-orange),
+.reader-root.theme-dark #book-layer .entre-ansoff-quadrant {
+    background: rgba(230, 126, 34, 0.14) !important;
+}
+.reader-root.theme-dark #book-layer .chem-example-box,
+.reader-root.theme-dark #book-layer .chem-note-box,
+.reader-root.theme-dark #book-layer .chem-cover-authors-box,
+.reader-root.theme-dark #book-layer .biol-arrow-box.blue-theme,
+.reader-root.theme-dark #book-layer .phys-diagnostic-box,
+.reader-root.theme-dark #book-layer .phys-activity-box,
+.reader-root.theme-dark #book-layer .phys-objectives-box,
+.reader-root.theme-dark #book-layer .mced-table th:not(.solid-blue) {
+    background: rgba(56, 189, 248, 0.12) !important;
+}
+.reader-root.theme-dark #book-layer .chem-example-header-bar { background: rgba(56, 189, 248, 0.25) !important; }
+.reader-root.theme-dark #book-layer .econ-prompt-box { background: rgba(163, 230, 53, 0.1) !important; border-color: rgba(163, 230, 53, 0.3) !important; }
+.reader-root.theme-dark #book-layer .econ-chapter-title,
+.reader-root.theme-dark #book-layer .econ-chapter-num,
+.reader-root.theme-dark #book-layer .econ-sub-header.level-1,
+.reader-root.theme-dark #book-layer .econ-prompt-title,
+.reader-root.theme-dark #book-layer .econ-figure-caption,
+.reader-root.theme-dark #book-layer .econ-cover-title,
+.reader-root.theme-dark #book-layer .econ-cover-date,
+.reader-root.theme-dark #book-layer .geog-cover-title { color: #60a5fa !important; }
+.reader-root.theme-dark #book-layer .chem-everyday-title { color: #f87171 !important; }
+.reader-root.theme-dark #book-layer mark { color: #000000 !important; }
+.reader-root.theme-dark #book-layer .flen2-ref-box { background: rgba(255, 255, 255, 0.08) !important; }
+.reader-root.theme-dark #book-layer .flen2-cover-frame { box-shadow: inset 0 0 0 9px var(--page-bg), inset 0 0 0 13px #007a78 !important; }
+
+.page-q-banner {
+    width: 794px; padding: 14px 20px; border-radius: 14px;
+    background: rgba(66, 215, 184, 0.12); border: 1px solid var(--accent);
+    color: var(--text-color); font-family: sans-serif; font-size: 15px; font-weight: 600;
+    display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+}
+.page-q-banner .pq-cta { color: var(--accent); font-weight: 700; }
