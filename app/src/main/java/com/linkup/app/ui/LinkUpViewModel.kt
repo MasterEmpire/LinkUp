@@ -53,7 +53,8 @@ data class LinkUpUiState(
     val lastReadBook: LastReadBook? = null,
     val isBooksLoading: Boolean = true,
     val activeBook: BookItem? = null,
-    val activeBookInitialPage: Int = 1
+    val activeBookInitialPage: Int = 1,
+    val isExamPavilionOpen: Boolean = false
 )
 
 class LinkUpViewModel(application: Application) : AndroidViewModel(application) {
@@ -356,8 +357,19 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     fun closeBook() {
         telemetry.flush()
         telemetry.clearBookContext()
-        telemetry.switchFeature(_uiState.value.activeTab.id)
+        telemetry.switchFeature(if (_uiState.value.isExamPavilionOpen) "exam" else _uiState.value.activeTab.id)
         _uiState.update { it.copy(activeBook = null) }
+    }
+
+    fun openExamPavilion() {
+        telemetry.switchFeature("exam")
+        telemetry.logInteraction()
+        _uiState.update { it.copy(isExamPavilionOpen = true) }
+    }
+
+    fun closeExamPavilion() {
+        telemetry.switchFeature(_uiState.value.activeTab.id)
+        _uiState.update { it.copy(isExamPavilionOpen = false) }
     }
 
     fun updateLastReadPage(book: BookItem, page: Int) {
