@@ -1,0 +1,95 @@
+package com.linkup.app.data
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class AuthUser(
+    val id: String,
+    val email: String? = null
+)
+
+@Serializable
+data class AuthSession(
+    @SerialName("access_token") val accessToken: String,
+    @SerialName("refresh_token") val refreshToken: String,
+    @SerialName("expires_at") val expiresAt: Long = 0L,
+    @SerialName("expires_in") val expiresIn: Long = 3600L,
+    val user: AuthUser
+)
+
+@Serializable
+data class UserProfile(
+    val id: String,
+    @SerialName("full_name") val fullName: String? = null,
+    val username: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    val level: String? = null,
+    @SerialName("linkoin_balance") val linkoinBalance: Int = 0,
+    @SerialName("current_streak") val currentStreak: Int = 0,
+    @SerialName("longest_streak") val longestStreak: Int = 0,
+    @SerialName("university_id") val universityId: String? = null,
+    val department: String? = null,
+    @SerialName("freshman_stream") val freshmanStream: String? = null,
+    @SerialName("target_department") val targetDepartment: String? = null,
+    val program: String? = null,
+    val year: String? = null,
+    val phone: String? = null,
+    val bio: String? = null,
+    val theme: String? = null,
+    val sex: String? = null,
+    @SerialName("class_id") val classId: String? = null,
+    @SerialName("is_pro") val isPro: Boolean = false,
+    @SerialName("pro_expires_at") val proExpiresAt: String? = null,
+    @SerialName("registered_with_telegram") val registeredWithTelegram: Boolean = false,
+    @SerialName("show_on_leaderboard") val showOnLeaderboard: Boolean = true
+)
+
+@Serializable
+data class ExtractedDeadline(
+    val id: String,
+    @SerialName("channel_id") val channelId: String? = null,
+    val title: String = "",
+    val description: String? = null,
+    @SerialName("event_type") val eventType: String? = null,
+    @SerialName("event_date") val eventDate: String? = null,
+    @SerialName("channel_name") val channelName: String? = null
+)
+
+@Serializable
+data class LiveStudySession(
+    val id: String,
+    @SerialName("conversation_id") val conversationId: String,
+    @SerialName("course_name") val courseName: String? = null,
+    @SerialName("lesson_topic") val lessonTopic: String? = null,
+    @SerialName("dynamic_message") val dynamicMessage: String? = null,
+    @SerialName("participant_count") val participantCount: Int = 0
+)
+
+@Serializable
+data class ConversationSummary(
+    @SerialName("conversation_id") val conversationId: String,
+    val type: String = "dm",
+    val title: String? = null,
+    @SerialName("unread_count") val unreadCount: Int = 0
+)
+
+@Serializable
+data class DeviceSyncResult(
+    val status: String = "",
+    @SerialName("current_primary_name") val currentPrimaryName: String? = null
+)
+
+@Serializable
+data class HeartbeatResult(
+    val status: String = "ok",
+    @SerialName("holder_name") val holderName: String? = null
+)
+
+enum class AppTab(val id: String) {
+    HOME("home"),
+    DISCOVER("discover"),
+    STUDY("study"),
+    CONNECT("connect"),
+    PROFILE("profile")
+}
