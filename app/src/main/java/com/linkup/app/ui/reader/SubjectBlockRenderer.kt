@@ -80,7 +80,7 @@ internal object SubjectBlockRenderer {
                 rawW <= 480 -> 540
                 else -> 645
             }
-            norm = norm.replaceFirst(Regex("""<svg\b([^>]*)>""", RegexOption.IGNORE_CASE)) { m ->
+            norm = Regex("""<svg\b([^>]*)>""", RegexOption.IGNORE_CASE).replaceFirst(norm) { m ->
                 val cleanedAttrs = m.groupValues[1]
                     .replace(Regex("""\bwidth\s*=\s*["'][^"']*["']""", RegexOption.IGNORE_CASE), "")
                     .replace(Regex("""\bheight\s*=\s*["'][^"']*["']""", RegexOption.IGNORE_CASE), "")
