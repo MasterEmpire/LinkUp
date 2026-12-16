@@ -5,8 +5,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import com.linkup.app.R
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -125,6 +127,13 @@ fun BookReaderScreen(
     val colors = LinkUpTheme.colors
     val context = LocalContext.current
     val bookCache = remember { BookCache(context) }
+    val baseCss = remember {
+        try {
+            context.resources.openRawResource(R.raw.book_reader_base).bufferedReader().use { it.readText() }
+        } catch (_: Exception) {
+            ""
+        }
+    }
 
     var loading by remember { mutableStateOf(true) }
     var readerTheme by remember { mutableStateOf("light") }
@@ -394,6 +403,7 @@ fun BookReaderScreen(
                                 customCss = payload?.customCss,
                                 aiExploreEnabled = payload?.aiExploreEnabled ?: false,
                                 questionsByPageKey = questionsByPageKey,
+                                baseCss = baseCss,
                                 theme = readerTheme,
                                 initialPage = initialPage.coerceIn(1, pages.size.coerceAtLeast(1))
                             )
@@ -403,6 +413,10 @@ fun BookReaderScreen(
                             modifier = Modifier.fillMaxSize(),
                             factory = { ctx ->
                                 WebView(ctx).apply {
+                                    layoutParams = ViewGroup.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT
+                                    )
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
                                     settings.builtInZoomControls = true
