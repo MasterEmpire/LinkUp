@@ -6,15 +6,20 @@ import androidx.lifecycle.viewModelScope
 import com.linkup.app.data.AppTab
 import com.linkup.app.data.AuthSession
 import com.linkup.app.data.BookItem
+import com.linkup.app.data.ConversationSummary
 import com.linkup.app.data.DeviceSessionManager
 import com.linkup.app.data.ExtractedDeadline
+import com.linkup.app.data.ForwardPayload
 import com.linkup.app.data.LastReadBook
 import com.linkup.app.data.LiveStudySession
 import com.linkup.app.data.SessionStorage
+import com.linkup.app.data.SuggestedSquadItem
 import com.linkup.app.data.SupabaseClient
+import com.linkup.app.data.SupabaseRealtimeClient
 import com.linkup.app.data.TelemetryEngine
 import com.linkup.app.data.UniversityItem
 import com.linkup.app.data.UserProfile
+import org.json.JSONArray
 import com.linkup.app.i18n.TranslationStore
 import com.linkup.app.util.DateUtils
 import com.linkup.app.util.NetworkMonitor
@@ -56,7 +61,18 @@ data class LinkUpUiState(
     val activeBookInitialPage: Int = 1,
     val isExamPavilionOpen: Boolean = false,
     val isFlashcardsOpen: Boolean = false,
-    val isMathVisualizerOpen: Boolean = false
+    val isMathVisualizerOpen: Boolean = false,
+    val conversations: List<ConversationSummary> = emptyList(),
+    val suggestedSquads: List<SuggestedSquadItem> = emptyList(),
+    val campusClasses: List<SuggestedSquadItem> = emptyList(),
+    val onlineUsers: Set<String> = emptySet(),
+    val presenceSynced: Boolean = false,
+    val joiningSquadId: String? = null,
+    val isNotesOpen: Boolean = false,
+    val isDiscoveryOpen: Boolean = false,
+    val isGlobalSearchOpen: Boolean = false,
+    val forwardTarget: ForwardPayload? = null,
+    val connectDraftTick: Int = 0
 )
 
 class LinkUpViewModel(application: Application) : AndroidViewModel(application) {
@@ -66,6 +82,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     private val translations = TranslationStore(application)
     private val networkMonitor = NetworkMonitor(application)
     private val telemetry = TelemetryEngine(supabase, viewModelScope)
+    val realtime = SupabaseRealtimeClient(storage, viewModelScope)
 
     private val _uiState = MutableStateFlow(
         LinkUpUiState(
@@ -84,7 +101,76 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         observeConnectivity()
+        observeRealtime()
         bootstrapSession()
+    }
+
+    private fun observeRealtime() {
+        viewModelScope.launch {
+            realtime.onlineUsers.collect { set ->
+                _uiState.update { it.copy(onlineUsers = set) }
+            }
+        }
+        viewModelScope.launch {
+            realtime.presenceSynced.collect { synced ->
+                _uiState.update { it.copy(presenceSynced = synced) }
+            }
+        }
+        realtime.onMessageInsert = { msg ->
+            val cid = msg.optString("conversation_id", "")
+            val senderId = msg.optString("sender_id", "")
+            val myId = _uiState.value.session?.user?.id
+            if (cid.isNotBlank() && _uiState.value.conversations.any { it.conversationId == cid }) {
+                val preview = msg.optString("text", "").ifBlank {
+                    val atts = msg.optJSONArray("attachments")
+                    if (atts != null && atts.length() > 0) {
+                        val first = atts.optJSONObject(0)
+                        val tp = first?.optString("type", "").orEmpty()
+                        when {
+                            tp == "poll" -> "📊 Poll"
+                            tp.startsWith("image/") -> "📷 Photo"
+                            tp.startsWith("video/") -> "🎥 Video"
+                            tp.startsWith("audio/") -> "🎵 Audio"
+                            else -> "📎 ${first?.optString("name", "File") ?: "File"}"
+                        }
+                    } else ""
+                }
+                val created = msg.optString("created_at", "")
+                _uiState.update { st ->
+                    val updated = st.conversations.map { c ->
+                        if (c.conversationId != cid) c
+                        else c.copy(
+                            lastMessageAt = created.ifBlank { c.lastMessageAt },
+                            lastMessageText = preview,
+                            unreadCount = if (senderId != myId) c.unreadCount + 1 else c.unreadCount
+                        )
+                    }.sortedByDescending { it.lastMessageAt ?: it.createdAt.orEmpty() }
+                    st.copy(
+                        conversations = updated,
+                        connectUnreadCount = updated.sumOf { it.unreadCount }
+                    )
+                }
+            }
+        }
+        realtime.onConversationUpdate = { conv ->
+            val id = conv.optString("id", "")
+            if (id.isNotBlank()) {
+                _uiState.update { st ->
+                    st.copy(
+                        conversations = st.conversations.map { c ->
+                            if (c.conversationId != id) c
+                            else c.copy(
+                                title = conv.optString("title", "").ifBlank { c.title },
+                                avatarUrl = conv.optString("avatar_url", "").ifBlank { c.avatarUrl }
+                            )
+                        }
+                    )
+                }
+            }
+        }
+        realtime.onMemberChange = { _, _ ->
+            refreshConversations()
+        }
     }
 
     fun t(key: String, fallback: String = key): String {
@@ -183,9 +269,11 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
         // Background sync tasks matching App.jsx bootstrap
         telemetry.start()
+        realtime.connect(userId)
         launchStreakCheck(userId)
         launchDeviceSync(forceTransfer = false)
         refreshHomeData(userId)
+        refreshConversations(userId)
         loadStudyCatalog()
         startHeartbeatLoop()
     }
@@ -398,6 +486,180 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(isMathVisualizerOpen = false) }
     }
 
+    fun refreshConversations(userId: String? = _uiState.value.session?.user?.id) {
+        if (userId.isNullOrBlank()) return
+        viewModelScope.launch {
+            supabase.fetchConversationsList(userId).onSuccess { list ->
+                _uiState.update {
+                    it.copy(
+                        conversations = list,
+                        connectUnreadCount = list.sumOf { c -> c.unreadCount }
+                    )
+                }
+            }
+        }
+    }
+
+    fun loadSuggestedSquads() {
+        val uid = _uiState.value.session?.user?.id ?: return
+        viewModelScope.launch {
+            supabase.fetchSuggestedSquads(uid).onSuccess { list ->
+                _uiState.update { it.copy(suggestedSquads = list) }
+            }
+        }
+    }
+
+    fun loadCampusClasses() {
+        val uid = _uiState.value.session?.user?.id ?: return
+        viewModelScope.launch {
+            supabase.fetchCampusClasses(uid).onSuccess { list ->
+                _uiState.update { it.copy(campusClasses = list) }
+            }
+        }
+    }
+
+    fun joinSquad(conversationId: String, onResult: (String) -> Unit) {
+        val uid = _uiState.value.session?.user?.id ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(joiningSquadId = conversationId) }
+            supabase.joinStudyGroup(conversationId, uid)
+                .onSuccess {
+                    refreshConversations(uid)
+                    loadSuggestedSquads()
+                    loadCampusClasses()
+                    onResult("Joined group!")
+                }
+                .onFailure { err ->
+                    onResult(err.message ?: "Unable to join group.")
+                }
+            _uiState.update { it.copy(joiningSquadId = null) }
+        }
+    }
+
+    fun openNotes() {
+        _uiState.update { it.copy(isNotesOpen = true) }
+    }
+
+    fun handleNotesEntryTap(onSaved: () -> Unit) {
+        val fwd = _uiState.value.forwardTarget
+        if (fwd == null) {
+            _uiState.update { it.copy(isNotesOpen = true) }
+            return
+        }
+        val uid = _uiState.value.session?.user?.id ?: return
+        viewModelScope.launch {
+            supabase.getOrCreateNotes(uid).onSuccess { notesCid ->
+                val attsJson = JSONArray()
+                val msgText: String
+                var metaJson: JSONObject? = null
+                if (fwd.isQuote && fwd.quoteAttachment != null) {
+                    val q = fwd.quoteAttachment
+                    attsJson.put(
+                        JSONObject()
+                            .put("type", "book_quote")
+                            .put("book_id", q.bookId ?: "")
+                            .put("book_title", q.bookTitle ?: "")
+                            .put("course_code", q.courseCode ?: "")
+                            .put("page_number", q.pageNumber)
+                            .put("text", q.text ?: "")
+                    )
+                    msgText = "📖 Quote: ${q.bookTitle ?: q.courseCode ?: "Textbook"} (p. ${q.pageNumber})"
+                } else {
+                    msgText = fwd.text.orEmpty()
+                    fwd.attachments.forEach { a ->
+                        attsJson.put(
+                            JSONObject()
+                                .put("name", a.name ?: JSONObject.NULL)
+                                .put("url", a.url ?: JSONObject.NULL)
+                                .put("path", a.path ?: JSONObject.NULL)
+                                .put("type", a.type ?: JSONObject.NULL)
+                                .put("size", a.size)
+                        )
+                    }
+                    fwd.forwardMeta?.let { fm ->
+                        metaJson = JSONObject()
+                            .put("original_sender_id", fm.originalSenderId ?: JSONObject.NULL)
+                            .put("original_sender_name", fm.originalSenderName ?: JSONObject.NULL)
+                            .put("original_sender_avatar", fm.originalSenderAvatar ?: JSONObject.NULL)
+                            .put("original_conversation_id", fm.originalConversationId ?: JSONObject.NULL)
+                            .put("original_conversation_title", fm.originalConversationTitle ?: JSONObject.NULL)
+                    }
+                }
+                supabase.insertMessage(notesCid, uid, msgText, attsJson, metaJson).onSuccess {
+                    _uiState.update { it.copy(forwardTarget = null, isNotesOpen = true) }
+                    refreshConversations(uid)
+                    onSaved()
+                }
+            }
+        }
+    }
+
+    fun closeNotes() {
+        _uiState.update { it.copy(isNotesOpen = false) }
+        refreshConversations()
+    }
+
+    fun openDiscovery() { _uiState.update { it.copy(isDiscoveryOpen = true) } }
+    fun closeDiscovery() { _uiState.update { it.copy(isDiscoveryOpen = false) } }
+    fun openGlobalSearch() { _uiState.update { it.copy(isGlobalSearchOpen = true) } }
+    fun closeGlobalSearch() { _uiState.update { it.copy(isGlobalSearchOpen = false) } }
+
+    fun startForward(payload: ForwardPayload) {
+        _uiState.update { it.copy(forwardTarget = payload, isNotesOpen = false, activeTab = AppTab.CONNECT) }
+    }
+
+    fun executeForwardToChat(targetChat: ConversationSummary, onDone: (String) -> Unit) {
+        val fwd = _uiState.value.forwardTarget ?: return
+        val uid = _uiState.value.session?.user?.id ?: return
+        viewModelScope.launch {
+            val attsJson = JSONArray()
+            val msgText: String
+            var metaJson: JSONObject? = null
+            if (fwd.isQuote && fwd.quoteAttachment != null) {
+                val q = fwd.quoteAttachment
+                attsJson.put(
+                    JSONObject()
+                        .put("type", "book_quote")
+                        .put("book_id", q.bookId ?: "")
+                        .put("book_title", q.bookTitle ?: "")
+                        .put("course_code", q.courseCode ?: "")
+                        .put("page_number", q.pageNumber)
+                        .put("text", q.text ?: "")
+                )
+                msgText = "📖 Quote: ${q.bookTitle ?: q.courseCode ?: "Textbook"} (p. ${q.pageNumber})"
+            } else {
+                msgText = fwd.text.orEmpty()
+                fwd.attachments.forEach { a ->
+                    attsJson.put(
+                        JSONObject()
+                            .put("name", a.name ?: JSONObject.NULL)
+                            .put("url", a.url ?: JSONObject.NULL)
+                            .put("path", a.path ?: JSONObject.NULL)
+                            .put("type", a.type ?: JSONObject.NULL)
+                            .put("size", a.size)
+                    )
+                }
+                val fm = fwd.forwardMeta
+                metaJson = JSONObject()
+                    .put("original_sender_id", fm?.originalSenderId ?: uid)
+                    .put("original_sender_name", fm?.originalSenderName ?: _uiState.value.userProfile?.fullName ?: "Scholar")
+                    .put("original_conversation_title", fm?.originalConversationTitle ?: fwd.sourceTitle)
+            }
+            supabase.insertMessage(targetChat.conversationId, uid, msgText, attsJson, metaJson)
+                .onSuccess {
+                    _uiState.update { it.copy(forwardTarget = null) }
+                    refreshConversations(uid)
+                    onDone(t("sq_msg_forwarded", "Message forwarded"))
+                }
+                .onFailure { err ->
+                    onDone(err.message ?: "Forward failed")
+                }
+        }
+    }
+
+    fun cancelForward() { _uiState.update { it.copy(forwardTarget = null) } }
+    fun bumpDraftTick() { _uiState.update { it.copy(connectDraftTick = it.connectDraftTick + 1) } }
+
     fun updateLastReadPage(book: BookItem, page: Int) {
         val last = LastReadBook(
             id = book.id,
@@ -446,6 +708,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     fun signOut() {
         heartbeatJob?.cancel()
         telemetry.stop()
+        realtime.disconnect()
         isDeviceSeated = false
         viewModelScope.launch {
             supabase.signOut()
@@ -462,6 +725,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         super.onCleared()
+        realtime.disconnect()
         networkMonitor.release()
     }
 }
