@@ -146,6 +146,22 @@ class SessionStorage(context: Context) {
             emptyList<ExamItem>() to false
         }
     }
+    fun getDraft(key: String): String =
+        prefs.getString("linkup_draft_$key", "") ?: ""
+
+    fun setDraft(key: String, text: String) {
+        if (text.isBlank()) prefs.edit().remove("linkup_draft_$key").apply()
+        else prefs.edit().putString("linkup_draft_$key", text).apply()
+    }
+
+    fun getDraftPreview(vararg keys: String?): String {
+        for (k in keys) {
+            if (k.isNullOrBlank()) continue
+            val v = getDraft(k).trim()
+            if (v.isNotEmpty()) return v
+        }
+        return ""
+    }
 fun clearSession() {
         prefs.edit().remove("auth_session").apply()
     }
