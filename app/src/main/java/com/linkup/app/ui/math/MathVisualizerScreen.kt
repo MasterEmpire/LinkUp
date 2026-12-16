@@ -26,24 +26,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import com.linkup.app.ui.components.SleekModalDialog
+import com.linkup.app.ui.components.SleekPrimaryButton
+import com.linkup.app.ui.components.SleekSecondaryButton
+import com.linkup.app.ui.components.SleekTextField
+import com.linkup.app.ui.theme.LinkUpIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -579,7 +569,7 @@ fun MathVisualizerScreen(onClose: () -> Unit) {
                     .background(Color.White.copy(alpha = 0.07f))
                     .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
             ) {
-                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Close", tint = Color(0xFFE2E8F0))
+                Icon(LinkUpIcons.ChevronLeft, contentDescription = "Close", tint = Color(0xFFE2E8F0), modifier = Modifier.size(18.dp))
             }
 
             Spacer(Modifier.width(8.dp))
@@ -650,7 +640,7 @@ fun MathVisualizerScreen(onClose: () -> Unit) {
                     .border(1.dp, Color(0x59FBBF24), RoundedCornerShape(10.dp))
             ) {
                 Icon(
-                    Icons.Rounded.Science,
+                    LinkUpIcons.FlaskConical,
                     contentDescription = "Samples",
                     tint = if (showPresets) Color(0xFF030712) else Color(0xFFFDE68A),
                     modifier = Modifier.size(17.dp)
@@ -770,19 +760,19 @@ fun MathVisualizerScreen(onClose: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { webViewRef?.evaluateJavascript("zoomBy(0.8)", null) }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.Remove, contentDescription = "Zoom Out", tint = Color(0xFFE2E8F0), modifier = Modifier.size(16.dp))
+                    Icon(LinkUpIcons.Minus, contentDescription = "Zoom Out", tint = Color(0xFFE2E8F0), modifier = Modifier.size(16.dp))
                 }
                 IconButton(onClick = { webViewRef?.evaluateJavascript("zoomBy(1.25)", null) }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Zoom In", tint = Color(0xFFE2E8F0), modifier = Modifier.size(16.dp))
+                    Icon(LinkUpIcons.Plus, contentDescription = "Zoom In", tint = Color(0xFFE2E8F0), modifier = Modifier.size(16.dp))
                 }
                 IconButton(
                     onClick = { webViewRef?.evaluateJavascript("recenter()", null) },
                     modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(0xFFE11D48))
                 ) {
-                    Icon(Icons.Rounded.MyLocation, contentDescription = "Recenter", tint = Color.White, modifier = Modifier.size(15.dp))
+                    Icon(LinkUpIcons.Crosshair, contentDescription = "Recenter", tint = Color.White, modifier = Modifier.size(15.dp))
                 }
                 IconButton(onClick = { webViewRef?.evaluateJavascript("resetAll()", null) }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Reset", tint = Color(0xFFFDE68A), modifier = Modifier.size(16.dp))
+                    Icon(LinkUpIcons.RotateCw, contentDescription = "Reset", tint = Color(0xFFFDE68A), modifier = Modifier.size(15.dp))
                 }
             }
         }
@@ -823,9 +813,10 @@ fun MathVisualizerScreen(onClose: () -> Unit) {
                     .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
             ) {
                 Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    LinkUpIcons.ArrowLeft,
                     contentDescription = "Previous",
-                    tint = if (hud.prevDisabled) Color(0xFF475569) else Color(0xFFE2E8F0)
+                    tint = if (hud.prevDisabled) Color(0xFF475569) else Color(0xFFE2E8F0),
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
@@ -856,51 +847,37 @@ fun MathVisualizerScreen(onClose: () -> Unit) {
     }
 
     if (showPasteModal) {
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { showPasteModal = false },
-            containerColor = Color(0xFF0D0F18),
-            title = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Paste Lesson JSON", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    IconButton(onClick = { showPasteModal = false }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color(0xFFCBD5E1))
-                    }
-                }
-            },
-            text = {
+            icon = LinkUpIcons.FlaskConical,
+            iconTint = Color(0xFFF59E0B),
+            eyebrow = "CUSTOM LESSON",
+            title = "Paste Lesson JSON",
+            body = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    SleekTextField(
                         value = pasteText,
                         onValueChange = { pasteText = it },
-                        minLines = 6,
-                        maxLines = 9,
-                        placeholder = { Text("{\"title\":\"...\",\"beats\":[...]}", fontFamily = FontFamily.Monospace, fontSize = 12.sp) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFFFBBF24),
-                            unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
-                        ),
-                        modifier = Modifier.fillMaxWidth()
+                        placeholder = "{\"title\":\"...\",\"beats\":[...]}",
+                        singleLine = false
                     )
                     if (!pasteErr.isNullOrBlank()) {
                         Text(pasteErr!!, color = Color(0xFFFECDD3), fontSize = 12.sp)
                     }
                 }
             },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = "✓ Validate & Play",
+                    containerColor = Color(0xFFF59E0B),
+                    contentColor = Color(0xFF030712),
                     onClick = {
                         try {
                             val obj = JSONObject(pasteText)
                             val beats = obj.optJSONArray("beats")
                             if (beats == null || beats.length() == 0) {
                                 pasteErr = "Missing or empty \"beats\" array."
-                                return@Button
+                                return@SleekPrimaryButton
                             }
                             activePresetKey = "custom"
                             showPresets = false
@@ -910,15 +887,13 @@ fun MathVisualizerScreen(onClose: () -> Unit) {
                             pasteErr = e.message ?: "Invalid JSON"
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B), contentColor = Color(0xFF030712))
-                ) {
-                    Text("✓ Validate & Play", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { showPasteModal = false }) {
-                    Text("Cancel", color = Color(0xFFCBD5E1))
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SleekSecondaryButton(
+                    text = "Cancel",
+                    onClick = { showPasteModal = false },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
