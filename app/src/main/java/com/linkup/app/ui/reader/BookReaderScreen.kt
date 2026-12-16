@@ -32,30 +32,21 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Quiz
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextAlign
+import com.linkup.app.ui.components.SleekModalDialog
+import com.linkup.app.ui.components.SleekPrimaryButton
+import com.linkup.app.ui.components.SleekSecondaryButton
+import com.linkup.app.ui.components.SleekTextField
+import com.linkup.app.ui.components.bounceClick
+import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.theme.LinkUpIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -72,7 +63,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -302,7 +292,7 @@ fun BookReaderScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary)
+                    Icon(LinkUpIcons.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
                 }
 
                 Text(
@@ -324,10 +314,10 @@ fun BookReaderScreen(
                     modifier = Modifier.size(34.dp)
                 ) {
                     Icon(
-                        imageVector = if (readerTheme == "light") Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                        imageVector = if (readerTheme == "light") LinkUpIcons.Sun else LinkUpIcons.Moon,
                         contentDescription = "Theme",
                         tint = colors.accentTeal,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
 
@@ -348,10 +338,10 @@ fun BookReaderScreen(
                             .padding(horizontal = 9.dp, vertical = 5.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                            imageVector = LinkUpIcons.BookOpen,
                             contentDescription = "Book",
-                            tint = if (viewMode == "text") Color(0xFF0C0C0C) else colors.textSecondary,
-                            modifier = Modifier.size(16.dp)
+                            tint = if (viewMode == "text") Color(0xFF06090B) else colors.textSecondary,
+                            modifier = Modifier.size(15.dp)
                         )
                     }
                     Box(
@@ -372,10 +362,10 @@ fun BookReaderScreen(
                             .padding(horizontal = 8.dp, vertical = 5.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Mic,
+                            imageVector = LinkUpIcons.Mic,
                             contentDescription = "Audio",
                             tint = colors.accentTeal,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                     }
                 }
@@ -510,7 +500,7 @@ fun BookReaderScreen(
                             .padding(horizontal = 14.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Quiz, contentDescription = null, tint = Color(0xFF0C0C0C), modifier = Modifier.size(16.dp))
+                        Icon(LinkUpIcons.HelpCircle, contentDescription = null, tint = Color(0xFF06090B), modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "${currentPageQuestions.size} Exam Qs",
@@ -543,13 +533,13 @@ fun BookReaderScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(colors.accentTeal)
-                                .clickable { openMironForText(selectedText, currentPage) }
+                                .bounceClick { openMironForText(selectedText, currentPage) }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color(0xFF0C0C0C), modifier = Modifier.size(16.dp))
+                            Icon(LinkUpIcons.Sparkles, contentDescription = null, tint = Color(0xFF06090B), modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(t("ask_miron", "Ask Miron"), color = Color(0xFF0C0C0C), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(t("ask_miron", "Ask Miron"), color = Color(0xFF06090B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
 
                         IconButton(
@@ -562,7 +552,7 @@ fun BookReaderScreen(
                             },
                             modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))
                         ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(LinkUpIcons.Copy, contentDescription = "Copy", tint = Color.White, modifier = Modifier.size(15.dp))
                         }
 
                         IconButton(
@@ -573,7 +563,7 @@ fun BookReaderScreen(
                             },
                             modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))
                         ) {
-                            Icon(Icons.Rounded.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(LinkUpIcons.Share2, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(15.dp))
                         }
                     }
                 }
@@ -590,7 +580,7 @@ fun BookReaderScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { isTocOpen = true }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.List, contentDescription = "Contents", tint = colors.textPrimary)
+                    Icon(LinkUpIcons.List, contentDescription = "Contents", tint = colors.textPrimary, modifier = Modifier.size(18.dp))
                 }
 
                 if (viewMode == "text") {
@@ -696,29 +686,23 @@ fun BookReaderScreen(
 
     if (isJumpDialogOpen) {
         val total = pages.size.coerceAtLeast(1)
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { isJumpDialogOpen = false },
-            containerColor = colors.surface,
-            title = { Text(t("reader_jump_page", "Jump to page"), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
-            text = {
-                OutlinedTextField(
+            icon = LinkUpIcons.BookOpen,
+            iconTint = colors.accentTeal,
+            eyebrow = "NAVIGATE",
+            title = t("reader_jump_page", "Jump to page"),
+            body = {
+                SleekTextField(
                     value = jumpText,
                     onValueChange = { v -> jumpText = v.filter { it.isDigit() } },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = {
-                        val target = (jumpText.toIntOrNull() ?: currentPage).coerceIn(1, total)
-                        currentPage = target
-                        sliderVal = target.toFloat()
-                        webViewRef?.evaluateJavascript("window.jumpToPage($target);", null)
-                        isJumpDialogOpen = false
-                    }),
-                    label = { Text("1 - $total") },
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = "1 - $total",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
             },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = t("common_ok", "Okay"),
                     onClick = {
                         val target = (jumpText.toIntOrNull() ?: currentPage).coerceIn(1, total)
                         currentPage = target
@@ -726,15 +710,14 @@ fun BookReaderScreen(
                         webViewRef?.evaluateJavascript("window.jumpToPage($target);", null)
                         isJumpDialogOpen = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color(0xFF0C0C0C))
-                ) {
-                    Text(t("common_ok", "Okay"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { isJumpDialogOpen = false }) {
-                    Text(t("common_cancel", "Cancel"), color = colors.textSecondary)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SleekSecondaryButton(
+                    text = t("common_cancel", "Cancel"),
+                    contentColor = colors.textSecondary,
+                    onClick = { isJumpDialogOpen = false },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
@@ -761,20 +744,24 @@ fun BookReaderScreen(
     }
 
     shareMenuText?.let { qText ->
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { shareMenuText = null },
-            containerColor = colors.surface,
-            title = { Text(t("share", "Share Excerpt"), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
-            text = {
+            icon = LinkUpIcons.Share2,
+            iconTint = colors.accentTeal,
+            eyebrow = "EXCERPT",
+            title = t("share", "Share Excerpt"),
+            body = {
                 Text(
                     text = "\"${qText.take(140)}${if (qText.length > 140) "..." else ""}\"",
                     color = colors.textSecondary,
                     fontSize = 13.sp,
-                    fontFamily = FontFamily.Serif
+                    fontFamily = FontFamily.Serif,
+                    textAlign = TextAlign.Center
                 )
             },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = t("share_to_linkup", "Share to LinkUp Chat / Notes"),
                     onClick = {
                         shareMenuText = null
                         val resolvedTitle = payload?.title?.ifBlank { book.title } ?: book.title
@@ -793,14 +780,10 @@ fun BookReaderScreen(
                             )
                         )
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color.Black),
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(t("share_to_linkup", "Share to LinkUp Chat / Notes"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
+                )
+                SleekSecondaryButton(
+                    text = t("share_external", "Share to Other Apps"),
                     onClick = {
                         shareMenuText = null
                         val quote = "\"$qText\"\n— ${book.title} (p. $currentPage)"
@@ -811,9 +794,7 @@ fun BookReaderScreen(
                         context.startActivity(Intent.createChooser(shareIntent, t("share", "Share")))
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(t("share_external", "Share to Other Apps"), color = colors.textPrimary)
-                }
+                )
             }
         )
     }
