@@ -576,7 +576,8 @@ class SupabaseClient(private val storage: SessionStorage) {
         senderId: String,
         text: String,
         attachments: JSONArray = JSONArray(),
-        forwardMeta: JSONObject? = null
+        forwardMeta: JSONObject? = null,
+        replyToId: String? = null
     ): Result<ChatMessageItem?> = withContext(Dispatchers.IO) {
         executeAuthed { token ->
             val payload = JSONObject()
@@ -585,6 +586,7 @@ class SupabaseClient(private val storage: SessionStorage) {
                 .put("text", text)
             if (attachments.length() > 0) payload.put("attachments", attachments)
             if (forwardMeta != null) payload.put("forward_meta", forwardMeta)
+            if (!replyToId.isNullOrBlank()) payload.put("reply_to_id", replyToId)
 
             val req = baseHeaders(token)
                 .addHeader("Prefer", "return=representation")
