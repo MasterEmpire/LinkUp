@@ -5,11 +5,15 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.linkup.app.data.AppTab
 import com.linkup.app.data.AuthSession
+import com.linkup.app.data.BookItem
 import com.linkup.app.data.DeviceSessionManager
 import com.linkup.app.data.ExtractedDeadline
+import com.linkup.app.data.LastReadBook
 import com.linkup.app.data.LiveStudySession
 import com.linkup.app.data.SessionStorage
 import com.linkup.app.data.SupabaseClient
+import com.linkup.app.data.TelemetryEngine
+import com.linkup.app.data.UniversityItem
 import com.linkup.app.data.UserProfile
 import com.linkup.app.i18n.TranslationStore
 import com.linkup.app.util.DateUtils
@@ -42,7 +46,12 @@ data class LinkUpUiState(
     val leaseConflictHolder: String? = null,
     val isAuthLoading: Boolean = false,
     val authError: String? = null,
-    val mironInitialPrompt: String? = null
+    val mironInitialPrompt: String? = null,
+    val books: List<BookItem> = emptyList(),
+    val universities: List<UniversityItem> = emptyList(),
+    val mistakeCount: Int = 0,
+    val lastReadBook: LastReadBook? = null,
+    val isBooksLoading: Boolean = true
 )
 
 class LinkUpViewModel(application: Application) : AndroidViewModel(application) {
@@ -51,6 +60,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     private val deviceGuard = DeviceSessionManager(supabase, storage)
     private val translations = TranslationStore(application)
     private val networkMonitor = NetworkMonitor(application)
+    private val telemetry = TelemetryEngine(supabase, viewModelScope)
 
     private val _uiState = MutableStateFlow(
         LinkUpUiState(
@@ -167,10 +177,68 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         // Background sync tasks matching App.jsx bootstrap
+        telemetry.start()
         launchStreakCheck(userId)
         launchDeviceSync(forceTransfer = false)
         refreshHomeData(userId)
+        loadStudyCatalog()
         startHeartbeatLoop()
+    }
+
+    private fun buildShelfItems(rawBooks: List<BookItem>): List<BookItem> {
+        val examBook = BookItem(
+            id = "exam-trigger-001",
+            title = t("exams", "Exams"),
+            isExamTrigger = true,
+            coverUrl = "https://linkup-gateway.getyeteklu2.workers.dev/storage/v1/object/public/book-assets/covers/Exams.jpg"
+        )
+        val flashcardBook = BookItem(
+            id = "flashcard-trigger-001",
+            title = t("flashcards", "Flashcards"),
+            isFlashcardTrigger = true,
+            coverUrl = "https://linkup-gateway.getyeteklu2.workers.dev/storage/v1/object/public/book-assets/covers/Flashcards.jpg"
+        )
+        return listOf(examBook, flashcardBook) + rawBooks
+    }
+
+    fun loadStudyCatalog() {
+        val lastRead = storage.loadLastReadBook()
+        val (cachedBooks, booksFresh) = storage.loadBooksCatalog()
+        val (cachedUnis, unisFresh) = storage.loadUniversitiesCatalog()
+
+        _uiState.update {
+            it.copy(
+                lastReadBook = lastRead,
+                books = if (cachedBooks.isNotEmpty()) buildShelfItems(cachedBooks) else it.books,
+                universities = if (cachedUnis.isNotEmpty()) cachedUnis else it.universities,
+                isBooksLoading = cachedBooks.isEmpty()
+            )
+        }
+
+        if (!booksFresh) {
+            viewModelScope.launch {
+                supabase.fetchBooksCatalog().onSuccess { raw ->
+                    storage.saveBooksCatalog(raw)
+                    _uiState.update { it.copy(books = buildShelfItems(raw), isBooksLoading = false) }
+                }.onFailure {
+                    _uiState.update { it.copy(isBooksLoading = false) }
+                }
+            }
+        }
+
+        if (!unisFresh) {
+            viewModelScope.launch {
+                supabase.fetchUniversitiesCatalog().onSuccess { unis ->
+                    storage.saveUniversitiesCatalog(unis)
+                    _uiState.update { it.copy(universities = unis) }
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            val mistakes = supabase.fetchMistakeVaultCount()
+            _uiState.update { it.copy(mistakeCount = mistakes) }
+        }
     }
 
     private fun launchStreakCheck(userId: String) {
@@ -260,12 +328,15 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onForegroundChanged(foreground: Boolean) {
         isAppForeground = foreground
+        telemetry.onForegroundChanged(foreground)
         if (foreground && _uiState.value.session != null) {
             viewModelScope.launch { runHeartbeatOnce() }
         }
     }
 
     fun setTab(tab: AppTab) {
+        telemetry.switchFeature(tab.id)
+        telemetry.logInteraction()
         _uiState.update { it.copy(activeTab = tab) }
     }
 
@@ -287,6 +358,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     fun signOut() {
         heartbeatJob?.cancel()
+        telemetry.stop()
         isDeviceSeated = false
         viewModelScope.launch {
             supabase.signOut()
