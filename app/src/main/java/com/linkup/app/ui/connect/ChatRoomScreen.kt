@@ -40,9 +40,9 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.UserSlash
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -98,6 +98,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 private fun parseRoomMsgJson(rec: JSONObject, json: kotlinx.serialization.json.Json): ChatMessageItem? {
     return try {
@@ -523,12 +524,12 @@ fun ChatRoomScreen(
 
             // Insert message with reply_to_id support
             val msgPayloadText = if (overridePoll != null) "" else textToSend.trim()
-            val result = supabase.insertMessageWithReply(
+            val result = supabase.insertMessage(
                 conversationId = cid,
                 senderId = currentUser.id,
                 text = msgPayloadText,
-                replyToId = replyId,
-                attachments = attsArray
+                attachments = attsArray,
+                replyToId = replyId
             )
             result.onSuccess { saved ->
                 if (saved != null) {
@@ -1097,7 +1098,7 @@ fun ChatRoomScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(Icons.Rounded.UserSlash, contentDescription = null, tint = colors.liveRed, modifier = Modifier.size(56.dp))
+                Icon(Icons.Rounded.PersonOff, contentDescription = null, tint = colors.liveRed, modifier = Modifier.size(56.dp))
                 Spacer(Modifier.height(14.dp))
                 Text(t("connect_access_revoked_title", "Access Revoked"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
@@ -1272,28 +1273,3 @@ private fun pollToJson(poll: PollData): JSONObject = JSONObject()
     .put("deadline", poll.deadline ?: JSONObject.NULL)
     .put("is_stopped", poll.isStopped)
 
-private suspend fun SupabaseClient.insertMessageWithReply(
-    conversationId: String,
-    senderId: String,
-    text: String,
-    replyToId: String?,
-    attachments: JSONArray
-): Result<ChatMessageItem?> {
-    val msgRes = insertMessageWithExtra(conversationId, senderId, text, replyToId, attachments)
-    return msgRes
-}
-
-private suspend fun SupabaseClient.insertMessageWithExtra(
-    conversationId: String,
-    senderId: String,
-    text: String,
-    replyToId: String?,
-    attachments: JSONArray
-): Result<ChatMessageItem?> {
-    // Delegate via raw REST insert supporting reply_to_id cleanly
-    return if (replyToId.isNullOrBlank()) {
-        insertMessage(conversationId, senderId, text, attachments)
-    } else {
-        insertMessageWithReplyId(conversationId, senderId, text, replyToId, attachments)
-    }
-}
