@@ -5,9 +5,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.linkup.app.data.AppTab
 import com.linkup.app.data.AuthSession
+import com.linkup.app.data.ActiveChatTarget
 import com.linkup.app.data.BookItem
 import com.linkup.app.data.ConversationSummary
 import com.linkup.app.data.DeviceSessionManager
+import com.linkup.app.data.DiscoveryPeerItem
+import com.linkup.app.data.GlobalSearchItem
 import com.linkup.app.data.ExtractedDeadline
 import com.linkup.app.data.ForwardPayload
 import com.linkup.app.data.LastReadBook
@@ -72,7 +75,10 @@ data class LinkUpUiState(
     val isDiscoveryOpen: Boolean = false,
     val isGlobalSearchOpen: Boolean = false,
     val forwardTarget: ForwardPayload? = null,
-    val connectDraftTick: Int = 0
+    val connectDraftTick: Int = 0,
+    val activeChat: ActiveChatTarget? = null,
+    val viewingUserId: String? = null,
+    val groupCreatorMode: String? = null
 )
 
 class LinkUpViewModel(application: Application) : AndroidViewModel(application) {
@@ -659,6 +665,125 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     fun cancelForward() { _uiState.update { it.copy(forwardTarget = null) } }
     fun bumpDraftTick() { _uiState.update { it.copy(connectDraftTick = it.connectDraftTick + 1) } }
+
+    fun openChat(conv: ConversationSummary) {
+        val target = ActiveChatTarget(
+            key = conv.conversationId,
+            conversationId = conv.conversationId,
+            type = conv.type,
+            title = if (conv.type == "dm") (conv.otherUserName ?: "Classmate") else (conv.title ?: "Squad"),
+            avatarUrl = if (conv.type == "dm") conv.otherUserAvatar else conv.avatarUrl,
+            otherUserId = conv.otherUserId,
+            metadata = conv.metadata,
+            isPreview = false
+        )
+        _uiState.update { state ->
+            val updated = state.conversations.map { c ->
+                if (c.conversationId == conv.conversationId) c.copy(unreadCount = 0) else c
+            }
+            state.copy(
+                activeChat = target,
+                isNotesOpen = false,
+                conversations = updated,
+                connectUnreadCount = updated.sumOf { it.unreadCount }
+            )
+        }
+    }
+
+    fun openDmWithPeer(userId: String, name: String, avatar: String?) {
+        val existing = _uiState.value.conversations.firstOrNull { it.type == "dm" && it.otherUserId == userId }
+        if (existing != null) {
+            openChat(existing)
+            return
+        }
+        val ghost = ActiveChatTarget(
+            key = "ghost_$userId",
+conversationId = null,
+            type = "dm",
+            title = name,
+            avatarUrl = avatar,
+            otherUserId = userId,
+            isPreview = false
+        )
+        _uiState.update { it.copy(activeChat = ghost, isDiscoveryOpen = false, isGlobalSearchOpen = false) }
+    }
+
+    fun openGroupFromSearch(item: GlobalSearchItem) {
+        if (item.isMember) {
+            val existing = _uiState.value.conversations.firstOrNull { it.conversationId == item.id }
+            if (existing != null) {
+                openChat(existing)
+                return
+            }
+        }
+        val target = ActiveChatTarget(
+            key = item.id,
+            conversationId = item.id,
+            type = "group",
+            title = item.title,
+            avatarUrl = item.avatarUrl,
+            metadata = item.metadata,
+            isPreview = !item.isMember
+        )
+        _uiState.update { it.copy(activeChat = target, isGlobalSearchOpen = false) }
+    }
+
+    fun closeChat() {
+        _uiState.update { it.copy(activeChat = null) }
+        refreshConversations()
+        loadSuggestedSquads()
+        loadCampusClasses()
+    }
+
+    fun openUserInfo(userId: String) {
+        _uiState.update { it.copy(viewingUserId = userId) }
+    }
+
+    fun closeUserInfo() {
+        _uiState.update { it.copy(viewingUserId = null) }
+    }
+
+    fun openGroupCreator(mode: String) {
+        _uiState.update { it.copy(groupCreatorMode = mode) }
+    }
+
+    fun closeGroupCreator() {
+        _uiState.update { it.copy(groupCreatorMode = null) }
+    }
+
+    fun onGroupCreated() {
+        _uiState.update { it.copy(groupCreatorMode = null) }
+        refreshConversations()
+        loadSuggestedSquads()
+        loadCampusClasses()
+    }
+
+    fun updateLocalClassId(newClassId: String?) {
+        _uiState.update { state ->
+            state.copy(userProfile = state.userProfile?.copy(classId = newClassId))
+        }
+    }
+
+    fun refreshMyProfile() {
+        val uid = _uiState.value.session?.user?.id ?: return
+        viewModelScope.launch {
+            supabase.fetchProfile(uid).getOrNull()?.let { fresh ->
+                _uiState.update { it.copy(userProfile = fresh) }
+            }
+        }
+    }
+
+    fun shareBookQuoteToConnect(payload: ForwardPayload) {
+        _uiState.update {
+            it.copy(
+                activeBook = null,
+                activeTab = AppTab.CONNECT,
+                activeChat = null,
+                isNotesOpen = false,
+                forwardTarget = payload
+            )
+        }
+    }
 
     fun updateLastReadPage(book: BookItem, page: Int) {
         val last = LastReadBook(
