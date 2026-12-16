@@ -103,6 +103,30 @@ class SessionStorage(context: Context) {
     fun setExamGradingMode(mode: String) {
         prefs.edit().putString("linkup_exam_grading_mode", mode).apply()
     }
+    fun getLastFlashcardChapter(courseCode: String): String? =
+        prefs.getString("linkup_fc_ch_$courseCode", null)
+
+    fun setLastFlashcardChapter(courseCode: String, chapterTitle: String) {
+        prefs.edit().putString("linkup_fc_ch_$courseCode", chapterTitle).apply()
+    }
+
+    fun saveFlashcardChapters(courseCode: String, chapters: List<FlashcardChapterItem>) {
+        prefs.edit()
+            .putString("linkup_fc_chapters_$courseCode", json.encodeToString(chapters))
+            .putLong("linkup_fc_chapters_ts_$courseCode", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun loadFlashcardChapters(courseCode: String, maxAgeMs: Long = 6 * 60 * 60 * 1000L): List<FlashcardChapterItem>? {
+        val raw = prefs.getString("linkup_fc_chapters_$courseCode", null) ?: return null
+        val ts = prefs.getLong("linkup_fc_chapters_ts_$courseCode", 0L)
+        if (System.currentTimeMillis() - ts >= maxAgeMs) return null
+        return try {
+            json.decodeFromString<List<FlashcardChapterItem>>(raw)
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     fun saveExamsCatalog(exams: List<ExamItem>) {
         prefs.edit()
