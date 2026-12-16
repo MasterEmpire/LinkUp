@@ -201,6 +201,36 @@ class SupabaseClient(private val storage: SessionStorage) {
         ).mapCatching { body ->
             json.decodeFromString<List<ConversationSummary>>(body).sumOf { it.unreadCount }
         }.getOrDefault(0)
+    suspend fun invokeEdgeFunction(functionName: String, payload: JSONObject = JSONObject()): Result<String> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/functions/v1/$functionName")
+                    .post(payload.toString().toRequestBody(jsonMedia))
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Edge $functionName failed (${res.code}): $body")
+                    BookShield.unpackIfNeeded(body)
+                }
+            }
+        }
+
+    suspend fun fetchBooksCatalog(): Result<List<BookItem>> =
+        invokeEdgeFunction("book-reader", JSONObject().put("action", "list_books")).mapCatching { body ->
+            json.decodeFromString<BookListResponse>(body).books
+        }
+
+    suspend fun fetchUniversitiesCatalog(): Result<List<UniversityItem>> =
+        invokeEdgeFunction("book-reader", JSONObject().put("action", "list_universities")).mapCatching { body ->
+            json.decodeFromString<UniversityListResponse>(body).universities
+        }
+
+    suspend fun fetchMistakeVaultCount(): Int =
+        rpcRaw("get_flashcard_deck_stats").mapCatching { body ->
+            json.decodeFromString<FlashcardDeckStats>(body).mistakesDue
+        }.getOrDefault(0)
 
     private suspend fun <T> executeAuthed(block: (token: String) -> T): Result<T> {
         val session = getValidSession()
