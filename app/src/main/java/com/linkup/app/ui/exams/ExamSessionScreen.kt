@@ -25,24 +25,20 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import com.linkup.app.ui.components.SleekModalDialog
+import com.linkup.app.ui.components.SleekPrimaryButton
+import com.linkup.app.ui.components.SleekSecondaryButton
+import com.linkup.app.ui.components.SleekTextField
+import com.linkup.app.ui.components.bounceClick
+import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.theme.LinkUpIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -277,8 +273,16 @@ fun ExamSessionScreen(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Exit", tint = colors.textPrimary)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(colors.bg.copy(alpha = 0.6f))
+                            .border(1.dp, colors.border, CircleShape)
+                            .bounceClick(onClick = onClose),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(LinkUpIcons.ChevronLeft, contentDescription = "Exit", tint = colors.textPrimary, modifier = Modifier.size(18.dp))
                     }
                     Column(modifier = Modifier.padding(start = 4.dp)) {
                         Text(
@@ -503,18 +507,186 @@ fun ExamSessionScreen(
                     )
                 }
 
-                Button(
-                    onClick = { finishExam() },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color(0xFF050505)),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(t("exam_finish_btn", "Finish Exam"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
+                SleekPrimaryButton(
+                    text = t("exam_finish_btn", "Finish Exam"),
+                    onClick = { finishExam() }
+                )
             }
         }
     }
 
-    // Practice Mode Modal
+    if (showModeModal) {
+        SleekModalDialog(
+            onDismissRequest = { if (gradingMode != null) showModeModal = false else onClose() },
+            icon = LinkUpIcons.Zap,
+            iconTint = colors.accentTeal,
+            eyebrow = "EXAM MODE",
+            title = t("exam_mode_prompt_title", "How do you want to practice?"),
+            body = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = t("exam_mode_prompt_subtitle", "You can adjust this preference later in your settings."),
+                        color = colors.textSecondary,
+                        fontSize = 12.5.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .sleekCard(shape = RoundedCornerShape(16.dp), containerColor = colors.bg, accentGlow = colors.accentTeal)
+                            .bounceClick {
+                                if (dontShowAgain) storage.setExamGradingMode("on_the_go")
+                                gradingMode = "on_the_go"
+                                showModeModal = false
+                            }
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(LinkUpIcons.Zap, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.height(6.dp))
+                        Text(t("exam_mode_instant_title", "Grade as I go"), color = colors.textPrimary, fontWeight = FontWeight.Bold)
+                        Text(t("exam_mode_instant_desc", "Immediate feedback after every question."), color = colors.textSecondary, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .sleekCard(shape = RoundedCornerShape(16.dp), containerColor = colors.bg)
+                            .bounceClick {
+                                if (dontShowAgain) storage.setExamGradingMode("at_end")
+                                gradingMode = "at_end"
+                                showModeModal = false
+                            }
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(LinkUpIcons.Flag, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.height(6.dp))
+                        Text(t("exam_mode_end_title", "Grade at the end"), color = colors.textPrimary, fontWeight = FontWeight.Bold)
+                        Text(t("exam_mode_end_desc", "Simulate a real exam environment."), color = colors.textSecondary, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { dontShowAgain = !dontShowAgain },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = dontShowAgain,
+                            onCheckedChange = { dontShowAgain = it },
+                            colors = CheckboxDefaults.colors(checkedColor = colors.accentTeal)
+                        )
+                        Text(t("exam_mode_dont_show", "Don't show this again"), color = colors.textSecondary, fontSize = 13.sp)
+                    }
+                }
+            },
+            actions = {}
+        )
+    }
+
+    // Results Modal
+    if (showResultsModal) {
+        val correctCount = allQuestions.count { q ->
+            answers[q.id] != null && ExamQuestionHelper.evaluateAnswer(q, answers[q.id])
+        }
+        val pct = ((correctCount.toFloat() / totalCount.toFloat()) * 100).toInt()
+        SleekModalDialog(
+            onDismissRequest = onClose,
+            icon = LinkUpIcons.Award,
+            iconTint = colors.accentTeal,
+            eyebrow = "SCORE",
+            title = t("exam_completed_title", "Exam Completed!"),
+            body = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(104.dp)
+                            .clip(CircleShape)
+                            .border(4.dp, colors.accentTeal, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("$pct%", color = colors.accentTeal, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        text = t("exam_time_left", "Time Remaining: {time}").replace("{time}", formatTimer(timeLeft)),
+                        color = colors.textSecondary,
+                        fontSize = 13.sp
+                    )
+                }
+            },
+            actions = {
+                SleekPrimaryButton(
+                    text = t("exam_return_btn", "Return to Pavilion"),
+                    onClick = onClose,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        )
+    }
+
+    // Report Issue Dialog
+    reportTargetId?.let { targetId ->
+        SleekModalDialog(
+            onDismissRequest = { if (!isReporting) reportTargetId = null },
+            icon = LinkUpIcons.AlertTriangle,
+            iconTint = colors.liveRed,
+            eyebrow = "FEEDBACK",
+            title = t("exam_report_issue", "Report Issue"),
+            body = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = t("ac_report_desc", "Did you find an error, typo, or invalid option? Describe it below (optional)."),
+                        color = colors.textSecondary,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    SleekTextField(
+                        value = reportText,
+                        onValueChange = { reportText = it },
+                        placeholder = t("ac_report_ph", "E.g. The correct answer should be Option B..."),
+                        singleLine = false
+                    )
+                }
+            },
+            actions = {
+                SleekPrimaryButton(
+                    text = t("ac_report_submit", "Submit Report"),
+                    enabled = !isReporting,
+                    isLoading = isReporting,
+                    containerColor = colors.liveRed,
+                    contentColor = Color.White,
+                    onClick = {
+                        isReporting = true
+                        scope.launch {
+                            supabase.submitBookReaderReport(targetId, "exam", reportText.trim())
+                                .onSuccess {
+                                    Toast.makeText(context, t("ac_report_sent", "Report submitted securely."), Toast.LENGTH_SHORT).show()
+                                    reportText = ""
+                                    reportTargetId = null
+                                }
+                                .onFailure {
+                                    Toast.makeText(context, t("ac_report_err", "Failed to send report."), Toast.LENGTH_SHORT).show()
+                                }
+                            isReporting = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SleekSecondaryButton(
+                    text = t("common_cancel", "Cancel"),
+                    enabled = !isReporting,
+                    contentColor = colors.textSecondary,
+                    onClick = { reportTargetId = null },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        )
+    }
+}
     if (showModeModal) {
         AlertDialog(
             onDismissRequest = {},
