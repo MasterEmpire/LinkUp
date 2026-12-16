@@ -601,6 +601,34 @@ class SupabaseClient(private val storage: SessionStorage) {
     }
 
     suspend fun deleteMessage(messageId: String): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun insertMessageWithReplyId(
+        conversationId: String,
+        senderId: String,
+        text: String,
+        replyToId: String,
+        attachments: JSONArray = JSONArray()
+    ): Result<ChatMessageItem?> = withContext(Dispatchers.IO) {
+        executeAuthed { token ->
+            val payload = JSONObject()
+                .put("conversation_id", conversationId)
+                .put("sender_id", senderId)
+                .put("text", text)
+                .put("reply_to_id", replyToId)
+            if (attachments.length() > 0) payload.put("attachments", attachments)
+
+            val req = baseHeaders(token)
+                .addHeader("Prefer", "return=representation")
+                .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/messages")
+                .post(payload.toString().toRequestBody(jsonMedia))
+                .build()
+            http.newCall(req).execute().use { res ->
+                val body = res.body?.string().orEmpty()
+                if (res.code == 401) throw UnauthorizedException()
+                if (!res.isSuccessful) throw IllegalStateException("Send failed (${res.code}): $body")
+                json.decodeFromString<List<ChatMessageItem>>(body).firstOrNull()
+            }
+        }
+    }
         executeAuthed { token ->
             val req = baseHeaders(token)
                 .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/messages?id=eq.$messageId")
@@ -647,6 +675,245 @@ class SupabaseClient(private val storage: SessionStorage) {
             }
         }
     }
+    suspend fun fetchPublicProfile(userId: String): Result<PublicProfileInfo?> {
+        val rpcRes = rpcRaw("get_user_profile_public", JSONObject().put("target_user_id", userId))
+        val parsed = rpcRes.mapCatching { body ->
+            val trimmed = body.trim()
+            if (trimmed.startsWith("[")) json.decodeFromString<List<PublicProfileInfo>>(trimmed).firstOrNull()
+            else if (trimmed == "null" || trimmed.isBlank()) null
+            else json.decodeFromString<PublicProfileInfo>(trimmed)
+        }.getOrNull()
+        if (parsed != null) return Result.success(parsed)
+
+        return withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/profiles?id=eq.$userId&select=id,full_name,username,avatar_url,department,level,bio,is_pro")
+                    .get()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Profile fetch failed (${res.code})")
+                    json.decodeFromString<List<PublicProfileInfo>>(body).firstOrNull()
+                }
+            }
+        }
+    }
+
+    suspend fun fetchPublicProfilesBatch(userIds: List<String>): List<PublicProfileInfo> {
+        if (userIds.isEmpty()) return emptyList()
+        return rpcRaw("get_public_profiles", JSONObject().put("user_ids", JSONArray(userIds)))
+            .mapCatching { json.decodeFromString<List<PublicProfileInfo>>(it) }
+            .getOrDefault(emptyList())
+    }
+
+    suspend fun createDirectMessage(targetUserId: String): Result<String> =
+        rpcRaw("create_direct_message", JSONObject().put("target_user_id", targetUserId)).mapCatching { body ->
+            body.trim().removeSurrounding("\"").also {
+                if (it.isBlank() || it == "null") throw IllegalStateException("Could not create conversation")
+            }
+        }
+
+    suspend fun updateMessage(messageId: String, fields: JSONObject): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/messages?id=eq.$messageId")
+                    .patch(fields.toString().toRequestBody(jsonMedia))
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Message update failed (${res.code})")
+                }
+            }
+        }
+
+    suspend fun fetchOtherReadReceipt(conversationId: String, myUserId: String): String? =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/conversation_members?conversation_id=eq.$conversationId&user_id=neq.$myUserId&select=last_read_at")
+                    .get()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (!res.isSuccessful) return@use null
+                    val arr = JSONArray(body)
+                    arr.optJSONObject(0)?.optString("last_read_at", "")?.ifBlank { null }
+                }
+            }.getOrNull()
+        }
+
+    suspend fun markConversationRead(conversationId: String, myUserId: String) {
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val skewFmt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }
+                val ts = skewFmt.format(java.util.Date(System.currentTimeMillis() + 5000L))
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/conversation_members?conversation_id=eq.$conversationId&user_id=eq.$myUserId")
+                    .patch(JSONObject().put("last_read_at", ts).toString().toRequestBody(jsonMedia))
+                    .build()
+                http.newCall(req).execute().close()
+            }
+        }
+    }
+
+    suspend fun uploadStorageObject(
+        bucket: String,
+        filePath: String,
+        bytes: ByteArray,
+        mimeType: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        executeAuthed { token ->
+            val req = Request.Builder()
+                .addHeader("apikey", LinkUpConfig.SUPABASE_ANON_KEY)
+                .addHeader("Authorization", "Bearer $token")
+                .addHeader("x-upsert", "true")
+                .url("${LinkUpConfig.GATEWAY_BASE}/storage/v1/object/$bucket/$filePath")
+                .post(bytes.toRequestBody(mimeType.toMediaTypeOrNull()))
+                .build()
+            http.newCall(req).execute().use { res ->
+                if (res.code == 401) throw UnauthorizedException()
+                if (!res.isSuccessful) throw IllegalStateException("Upload failed (${res.code})")
+                "${LinkUpConfig.GATEWAY_BASE}/storage/v1/object/public/$bucket/$filePath"
+            }
+        }
+    }
+
+    suspend fun deleteStoragePaths(bucket: String, paths: List<String>): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            if (paths.isEmpty()) return@withContext Result.success(Unit)
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/storage/v1/object/$bucket")
+                    .delete(JSONObject().put("prefixes", JSONArray(paths)).toString().toRequestBody(jsonMedia))
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    if (res.code == 401) throw UnauthorizedException()
+                }
+            }
+        }
+
+    suspend fun fetchPollVotes(messageId: String): List<PollVoteItem> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/poll_votes?message_id=eq.$messageId&select=user_id,option_index")
+                    .get()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (!res.isSuccessful) return@use emptyList()
+                    json.decodeFromString<List<PollVoteItem>>(body)
+                }
+            }.getOrDefault(emptyList())
+        }
+
+    suspend fun castPollVote(messageId: String, optionIndex: Int): Result<Unit> =
+        rpcRaw(
+            "cast_poll_vote",
+            JSONObject().put("req_message_id", messageId).put("req_option_index", optionIndex)
+        ).map { Unit }
+
+    suspend fun invokeSocialCore(payload: JSONObject): Result<JSONObject> =
+        invokeEdgeFunction("social-core", payload).mapCatching { body ->
+            val obj = JSONObject(body)
+            if (obj.has("error") && obj.optString("error").isNotBlank()) {
+                throw IllegalStateException(obj.optString("error"))
+            }
+            obj
+        }
+
+    suspend fun fetchGroupRow(conversationId: String): GroupConversationRow? =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/conversations?id=eq.$conversationId&select=id,title,avatar_url,metadata")
+                    .get()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (!res.isSuccessful) return@use null
+                    json.decodeFromString<List<GroupConversationRow>>(body).firstOrNull()
+                }
+            }.getOrNull()
+        }
+
+    suspend fun fetchGroupMembersRaw(conversationId: String): List<ConversationMemberRaw> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/conversation_members?conversation_id=eq.$conversationId&select=user_id,role,muted_until")
+                    .get()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (!res.isSuccessful) return@use emptyList()
+                    json.decodeFromString<List<ConversationMemberRaw>>(body)
+                }
+            }.getOrDefault(emptyList())
+        }
+
+    suspend fun updateConversationRow(conversationId: String, fields: JSONObject): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/conversations?id=eq.$conversationId")
+                    .patch(fields.toString().toRequestBody(jsonMedia))
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Conversation update failed (${res.code})")
+                }
+            }
+        }
+
+    suspend fun deleteConversationRow(conversationId: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/conversations?id=eq.$conversationId")
+                    .delete()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Delete failed (${res.code})")
+                }
+            }
+        }
+
+    suspend fun countOwnedGroups(userId: String): Int =
+        fetchTableCount("conversations?select=id&owner_id=eq.$userId&type=eq.group").getOrDefault(0)
+
+    suspend fun checkSquadSlugAvailable(slug: String): Boolean =
+        rpcRaw("check_squad_slug_available", JSONObject().put("req_slug", slug))
+            .mapCatching { it.trim().equals("true", ignoreCase = true) }
+            .getOrDefault(false)
+
+    suspend fun createStudyGroup(title: String, metadata: JSONObject): Result<Unit> =
+        rpcRaw("create_study_group", JSONObject().put("req_title", title).put("req_metadata", metadata)).map { Unit }
+
+    suspend fun leaveSquad(conversationId: String): Result<Unit> =
+        rpcRaw("leave_squad", JSONObject().put("req_conv_id", conversationId)).map { Unit }
+
+    suspend fun createPrivateInviteLink(conversationId: String): Result<String> =
+        rpcRaw("create_private_invite_link", JSONObject().put("req_conv_id", conversationId))
+            .mapCatching { it.trim().removeSurrounding("\"") }
+
+    suspend fun revokePrivateInviteLink(conversationId: String): Result<Unit> =
+        rpcRaw("revoke_private_invite_link", JSONObject().put("req_conv_id", conversationId)).map { Unit }
+
+    suspend fun squadKickMember(convId: String, targetId: String): Result<Unit> =
+        rpcRaw("squad_kick_member", JSONObject().put("req_conv_id", convId).put("req_target_id", targetId)).map { Unit }
+
+    suspend fun squadBanMember(convId: String, targetId: String, untilIso: String?): Result<Unit> =
+        rpcRaw("squad_ban_member", JSONObject().put("req_conv_id", convId).put("req_target_id", targetId).put("req_banned_until", untilIso ?: JSONObject.NULL)).map { Unit }
+
+    suspend fun squadMuteMember(convId: String, targetId: String, untilIso: String?): Result<Unit> =
+        rpcRaw("squad_mute_member", JSONObject().put("req_conv_id", convId).put("req_target_id", targetId).put("req_muted_until", untilIso ?: JSONObject.NULL)).map { Unit }
 
     private suspend fun <T> executeAuthed(block: (token: String) -> T): Result<T> {
         val session = getValidSession()
