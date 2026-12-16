@@ -58,6 +58,7 @@ import com.linkup.app.ui.screens.HomeScreen
 import com.linkup.app.ui.screens.ModulePlaceholderScreen
 import com.linkup.app.ui.screens.ProfileShellScreen
 import com.linkup.app.ui.screens.QuickAuthScreen
+import com.linkup.app.ui.exams.ExamPavilionScreen
 import com.linkup.app.ui.reader.BookReaderScreen
 import com.linkup.app.ui.screens.StudyScreen
 import com.linkup.app.ui.theme.LinkUpTheme
@@ -169,7 +170,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                         vm.openBook(book, page)
                                     },
                                     onOpenExams = {
-                                        Toast.makeText(context, "Exam Pavilion is Step 3!", Toast.LENGTH_SHORT).show()
+                                        vm.openExamPavilion()
                                     },
                                     onOpenFlashcards = {
                                         Toast.makeText(context, "Flashcard Arena is Step 4!", Toast.LENGTH_SHORT).show()
@@ -197,6 +198,21 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                         }
                     }
                 }
+            }
+
+            // Fullscreen Native Exam Pavilion Overlay
+            if (state.isExamPavilionOpen) {
+                ExamPavilionScreen(
+                    books = state.books,
+                    universities = state.universities,
+                    homeUniversityId = state.userProfile?.universityId,
+                    isProUser = state.userProfile?.isPro == true,
+                    supabase = vm.supabase,
+                    storage = vm.storage,
+                    t = t,
+                    onOpenBookAtPage = { book, page -> vm.openBook(book, page) },
+                    onClose = vm::closeExamPavilion
+                )
             }
 
             // Fullscreen Native Book Reader Overlay
