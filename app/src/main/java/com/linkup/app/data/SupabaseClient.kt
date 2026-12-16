@@ -7,6 +7,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
@@ -368,6 +369,70 @@ class SupabaseClient(private val storage: SessionStorage) {
             onError(e.message ?: "Connection failed.")
         }
     }
+    suspend fun fetchExamsCatalog(): Result<List<ExamItem>> {
+        val edgeRes = invokeEdgeFunction("book-reader", JSONObject().put("action", "list_exams"))
+            .mapCatching { body -> json.decodeFromString<ExamListResponse>(body).exams }
+        val edgeList = edgeRes.getOrNull().orEmpty()
+        if (edgeList.isNotEmpty()) return Result.success(edgeList)
+
+        // Direct PostgREST fallback (RLS filters locked rows)
+        return withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/exams?select=id,exam_type,date,time_allowed_minutes,total_marks,university_id,courses(code,name),universities(name)&order=created_at.desc")
+                    .get()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Exams fallback failed (${res.code})")
+                    json.decodeFromString<List<ExamItem>>(body).map { e ->
+                        e.copy(
+                            courseName = e.courses?.name ?: "General Assessment",
+                            courseCode = e.courses?.code ?: "EXAM",
+                            universityName = e.universities?.name,
+                            isProGated = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun fetchExamQuestions(examId: String): Result<ExamQuestionsResponse> =
+        invokeEdgeFunction(
+            "book-reader",
+            JSONObject().put("action", "get_exam_questions").put("exam_id", examId)
+        ).mapCatching { body ->
+            json.decodeFromString<ExamQuestionsResponse>(body)
+        }
+
+    suspend fun fetchQuestionHint(questionId: String): Result<QuestionHintResponse> =
+        invokeEdgeFunction(
+            "book-reader",
+            JSONObject().put("action", "get_question_hint").put("question_id", questionId)
+        ).mapCatching { body ->
+            json.decodeFromString<QuestionHintResponse>(body)
+        }
+
+    suspend fun submitBookReaderReport(
+        questionId: String,
+        source: String,
+        reportText: String
+    ): Result<Unit> = invokeEdgeFunction(
+        "book-reader",
+        JSONObject()
+            .put("action", "submit_report")
+            .put("question_id", questionId)
+            .put("source", source)
+            .put("report_text", reportText)
+    ).map { Unit }
+
+    suspend fun submitQuestionAttemptsBatch(attempts: JSONArray): Result<Unit> =
+        rpcRaw(
+            "submit_question_attempts_batch",
+            JSONObject().put("p_attempts", attempts)
+        ).map { Unit }
 
     private suspend fun <T> executeAuthed(block: (token: String) -> T): Result<T> {
         val session = getValidSession()
