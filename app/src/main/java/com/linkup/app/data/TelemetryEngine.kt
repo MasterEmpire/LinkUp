@@ -64,6 +64,29 @@ class TelemetryEngine(
         pendingInteractions += 1
         lastActiveTimeMs = System.currentTimeMillis()
     }
+    fun setBookContext(
+        bookId: String,
+        courseCode: String?,
+        currentPage: Int,
+        chapterTitle: String?,
+        sectionTitle: String?,
+        totalPages: Int
+    ) {
+        bookContext = JSONObject()
+            .put("book_id", bookId)
+            .put("course_code", courseCode ?: JSONObject.NULL)
+            .put("current_page", currentPage)
+            .put("chapter_title", chapterTitle ?: JSONObject.NULL)
+            .put("section_title", sectionTitle ?: JSONObject.NULL)
+            .put("total_pages", totalPages)
+        bookContextDirty = true
+        lastActiveTimeMs = System.currentTimeMillis()
+    }
+
+    fun clearBookContext() {
+        bookContext = null
+        bookContextDirty = false
+    }
 
     fun flush() {
         val now = System.currentTimeMillis()
