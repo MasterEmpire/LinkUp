@@ -82,10 +82,12 @@ import com.linkup.app.data.BookCache
 import com.linkup.app.data.BookItem
 import com.linkup.app.data.BookPage
 import com.linkup.app.data.BookReaderPayload
+import com.linkup.app.data.ForwardPayload
 import com.linkup.app.data.LinkUpConfig
 import com.linkup.app.data.MappedQuestion
 import com.linkup.app.data.MappedQuestionsResponse
 import com.linkup.app.data.MiniMironContext
+import com.linkup.app.data.NoteAttachment
 import com.linkup.app.data.SupabaseClient
 import com.linkup.app.data.TocNode
 import com.linkup.app.data.VisualSheet
@@ -122,6 +124,7 @@ fun BookReaderScreen(
     t: (String, String) -> String,
     onProgressDwell: (book: BookItem, page: Int, chapterTitle: String?, sectionTitle: String?, totalPages: Int) -> Unit,
     onPageUpdated: (book: BookItem, page: Int) -> Unit,
+    onShareToConnect: (ForwardPayload) -> Unit,
     onClose: () -> Unit
 ) {
     val colors = LinkUpTheme.colors
@@ -154,6 +157,7 @@ fun BookReaderScreen(
 
     var selectedText by remember { mutableStateOf("") }
     var miniMironCtx by remember { mutableStateOf<MiniMironContext?>(null) }
+    var shareMenuText by remember { mutableStateOf<String?>(null) }
     var activeQuestionsPage by remember { mutableStateOf<Pair<Int, String>?>(null) }
 
     var visualSheets by remember { mutableStateOf<List<VisualSheet>>(emptyList()) }
@@ -563,12 +567,7 @@ fun BookReaderScreen(
 
                         IconButton(
                             onClick = {
-                                val quote = "\"$selectedText\"\n— ${book.title} (p. $currentPage)"
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, quote)
-                                }
-                                context.startActivity(Intent.createChooser(shareIntent, t("share", "Share")))
+                                shareMenuText = selectedText
                                 selectedText = ""
                                 webViewRef?.evaluateJavascript("window.getSelection()?.removeAllRanges();", null)
                             },
@@ -758,6 +757,64 @@ fun BookReaderScreen(
             supabase = supabase,
             t = t,
             onDismiss = { miniMironCtx = null }
+        )
+    }
+
+    shareMenuText?.let { qText ->
+        AlertDialog(
+            onDismissRequest = { shareMenuText = null },
+            containerColor = colors.surface,
+            title = { Text(t("share", "Share Excerpt"), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "\"${qText.take(140)}${if (qText.length > 140) "..." else ""}\"",
+                    color = colors.textSecondary,
+                    fontSize = 13.sp,
+                    fontFamily = FontFamily.Serif
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        shareMenuText = null
+                        val resolvedTitle = payload?.title?.ifBlank { book.title } ?: book.title
+                        val resolvedCode = payload?.courseCode ?: book.courseCode
+                        onShareToConnect(
+                            ForwardPayload(
+                                isQuote = true,
+                                quoteAttachment = NoteAttachment(
+                                    type = "book_quote",
+                                    bookId = book.id,
+                                    bookTitle = resolvedTitle,
+                                    courseCode = resolvedCode,
+                                    pageNumber = currentPage,
+                                    text = qText
+                                )
+                            )
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color.Black),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(t("share_to_linkup", "Share to LinkUp Chat / Notes"), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = {
+                        shareMenuText = null
+                        val quote = "\"$qText\"\n— ${book.title} (p. $currentPage)"
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, quote)
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, t("share", "Share")))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(t("share_external", "Share to Other Apps"), color = colors.textPrimary)
+                }
+            }
         )
     }
 }
