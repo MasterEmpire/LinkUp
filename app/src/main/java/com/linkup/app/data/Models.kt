@@ -138,3 +138,94 @@ data class LastReadBook(
 data class FlashcardDeckStats(
     @SerialName("mistakes_due") val mistakesDue: Int = 0
 )
+@Serializable
+data class BookPage(
+    val id: String = "",
+    @SerialName("page_number") val pageNumber: Int = 1,
+    @SerialName("page_key") val pageKey: String = "",
+    @SerialName("manual_flag") val manualFlag: String? = null,
+    @SerialName("content_json") val contentJson: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("is_cover") val isCover: Boolean = false
+)
+
+@Serializable
+data class TocNode(
+    val title: String = "",
+    val page: Int? = null,
+    val children: List<TocNode> = emptyList()
+)
+
+@Serializable
+data class BookReaderPayload(
+    @SerialName("book_id") val bookId: String = "",
+    val title: String = "",
+    @SerialName("course_code") val courseCode: String? = null,
+    val prefix: String? = null,
+    @SerialName("page_offset") val pageOffset: Int = 0,
+    @SerialName("custom_css") val customCss: String? = null,
+    @SerialName("ai_explore_enabled") val aiExploreEnabled: Boolean = false,
+    val toc: List<TocNode> = emptyList(),
+    val pages: List<BookPage> = emptyList(),
+    val error: String? = null
+)
+
+@Serializable
+data class ExamMeta(
+    val id: String? = null,
+    @SerialName("university_name") val universityName: String? = null,
+    @SerialName("course_code") val courseCode: String? = null,
+    @SerialName("exam_type") val examType: String? = null,
+    val date: String? = null
+)
+
+@Serializable
+data class MappedQuestion(
+    val id: String = "",
+    @SerialName("page_key") val pageKey: String = "",
+    @SerialName("content_index") val contentIndex: Int = 0,
+    val text: String = "",
+    @SerialName("question_type") val questionType: String? = null,
+    val options: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("correct_answer") val correctAnswer: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("matching_data") val matchingData: kotlinx.serialization.json.JsonElement? = null,
+    val explanation: String? = null,
+    @SerialName("topic_tag") val topicTag: String? = null,
+    @SerialName("exam_meta") val examMeta: ExamMeta? = null
+)
+
+@Serializable
+data class MappedQuestionsResponse(
+    val questions: List<MappedQuestion> = emptyList()
+)
+
+@Serializable
+data class VisualSheet(
+    val id: String = "",
+    @SerialName("topic_title") val topicTitle: String? = null,
+    @SerialName("html_body") val htmlBody: String? = null,
+    @SerialName("scoped_css") val scopedCss: String? = null,
+    @SerialName("page_number") val pageNumber: Int = 1,
+    @SerialName("chapter_number") val chapterNumber: Int = 1
+)
+
+@Serializable
+data class NoteRequestStatus(
+    val count: Int = 0,
+    @SerialName("has_voted") val hasVoted: Boolean = false
+)
+
+data class MiniMironContext(
+    val selectedText: String,
+    val bookTitle: String,
+    val courseCode: String,
+    val pageNumber: Int,
+    val sectionInfo: String,
+    val surroundingText: String,
+    val fullPrompt: String
+)
+
+data class MiniMironMessage(
+    val id: Long,
+    val isUser: Boolean,
+    val text: String
+)
