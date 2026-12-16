@@ -229,3 +229,76 @@ data class MiniMironMessage(
     val isUser: Boolean,
     val text: String
 )
+@Serializable
+data class ExamCourseRef(
+    val code: String? = null,
+    val name: String? = null,
+    val icon: String? = null
+)
+
+@Serializable
+data class ExamUniRef(
+    val name: String? = null
+)
+
+@Serializable
+data class ExamItem(
+    val id: String = "",
+    @SerialName("exam_type") val examType: String? = null,
+    val type: String? = null,
+    val date: String? = null,
+    @SerialName("time_allowed_minutes") val timeAllowedMinutes: Int? = null,
+    @SerialName("total_marks") val totalMarks: Double? = null,
+    @SerialName("university_id") val universityId: String? = null,
+    @SerialName("course_id") val courseId: String? = null,
+    @SerialName("course_name") val courseName: String? = null,
+    @SerialName("course_code") val courseCode: String? = null,
+    @SerialName("university_name") val universityName: String? = null,
+    val icon: String? = null,
+    @SerialName("is_pro_gated") val isProGated: Boolean = false,
+    val courses: ExamCourseRef? = null,
+    val universities: ExamUniRef? = null
+)
+
+@Serializable
+data class ExamListResponse(
+    val exams: List<ExamItem> = emptyList()
+)
+
+@Serializable
+data class ExamQuestion(
+    val id: String = "",
+    val text: String = "",
+    @SerialName("question_type") val questionType: String? = null,
+    val options: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("correct_answer") val correctAnswer: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("matching_data") val matchingData: kotlinx.serialization.json.JsonElement? = null,
+    val explanation: String? = null,
+    @SerialName("topic_tag") val topicTag: String? = null,
+    val points: Double? = null
+)
+
+@Serializable
+data class ExamSection(
+    val id: String = "",
+    val title: String = "",
+    val instructions: String = "",
+    val questions: List<ExamQuestion> = emptyList()
+)
+
+@Serializable
+data class ExamQuestionsResponse(
+    @SerialName("course_name") val courseName: String? = null,
+    @SerialName("course_code") val courseCode: String? = null,
+    val sections: List<ExamSection> = emptyList()
+)
+
+@Serializable
+data class QuestionHintResponse(
+    val found: Boolean = false,
+    @SerialName("book_id") val bookId: String? = null,
+    @SerialName("book_title") val bookTitle: String? = null,
+    @SerialName("page_number") val pageNumber: Int? = null,
+    @SerialName("content_index") val contentIndex: Int = 0,
+    val snippet: String? = null
+)
