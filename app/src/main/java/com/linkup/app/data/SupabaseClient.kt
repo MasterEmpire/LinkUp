@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -488,6 +489,164 @@ class SupabaseClient(private val storage: SessionStorage) {
 
     suspend fun recordFlashcardReviewsBatch(reviews: JSONArray): Result<Unit> =
         rpcRaw("record_flashcard_reviews_batch", JSONObject().put("p_reviews", reviews)).map { Unit }
+    suspend fun fetchConversationsList(userId: String): Result<List<ConversationSummary>> =
+        rpcRaw("get_user_conversations", JSONObject().put("req_user_id", userId)).mapCatching { body ->
+            json.decodeFromString<List<ConversationSummary>>(body)
+        }
+
+    suspend fun fetchSuggestedSquads(userId: String): Result<List<SuggestedSquadItem>> =
+        rpcRaw("get_suggested_squads", JSONObject().put("req_user_id", userId)).mapCatching { body ->
+            json.decodeFromString<List<SuggestedSquadItem>>(body)
+        }
+
+    suspend fun fetchCampusClasses(userId: String): Result<List<SuggestedSquadItem>> =
+        rpcRaw("get_campus_classes", JSONObject().put("req_user_id", userId)).mapCatching { body ->
+            json.decodeFromString<List<SuggestedSquadItem>>(body)
+        }
+
+    suspend fun joinStudyGroup(conversationId: String, userId: String, token: String? = null): Result<Unit> {
+        val params = JSONObject()
+            .put("req_conversation_id", conversationId)
+            .put("req_user_id", userId)
+            .put("req_token", token ?: JSONObject.NULL)
+        val rpcRes = rpcRaw("join_study_group", params)
+        if (rpcRes.isFailure) return Result.failure(rpcRes.exceptionOrNull()!!)
+
+        return withContext(Dispatchers.IO) {
+            executeAuthed { authToken ->
+                val req = baseHeaders(authToken)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/conversation_members?conversation_id=eq.$conversationId&user_id=eq.$userId&select=role")
+                    .get()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful || body.trim() == "[]") {
+                        throw IllegalStateException("Join rejected. You may have been banned by group administrators.")
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun fetchSocialDiscovery(userId: String): Result<List<DiscoveryPeerItem>> =
+        rpcRaw("get_social_discovery", JSONObject().put("req_user_id", userId)).mapCatching { body ->
+            json.decodeFromString<List<DiscoveryPeerItem>>(body)
+        }
+
+    suspend fun globalNetworkSearch(query: String, userId: String): Result<List<GlobalSearchItem>> =
+        rpcRaw(
+            "global_network_search",
+            JSONObject().put("search_term", query.trim()).put("req_user_id", userId)
+        ).mapCatching { body ->
+            json.decodeFromString<List<GlobalSearchItem>>(body)
+        }
+
+    suspend fun getOrCreateNotes(userId: String): Result<String> =
+        rpcRaw("get_or_create_notes", JSONObject().put("req_user_id", userId)).mapCatching { body ->
+            body.trim().removeSurrounding("\"").also {
+                if (it.isBlank() || it == "null") throw IllegalStateException("Empty notes conversation ID")
+            }
+        }
+
+    suspend fun fetchConversationMessages(
+        conversationId: String,
+        limit: Int = 50,
+        beforeIso: String? = null
+    ): Result<List<ChatMessageItem>> = withContext(Dispatchers.IO) {
+        executeAuthed { token ->
+            val beforeFilter = if (!beforeIso.isNullOrBlank()) {
+                "&created_at=lt.${URLEncoder.encode(beforeIso, "UTF-8")}"
+            } else ""
+            val req = baseHeaders(token)
+                .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/messages?conversation_id=eq.$conversationId$beforeFilter&select=*&order=created_at.desc&limit=$limit")
+                .get()
+                .build()
+            http.newCall(req).execute().use { res ->
+                val body = res.body?.string().orEmpty()
+                if (res.code == 401) throw UnauthorizedException()
+                if (!res.isSuccessful) throw IllegalStateException("Messages fetch failed (${res.code})")
+                json.decodeFromString<List<ChatMessageItem>>(body)
+            }
+        }
+    }
+
+    suspend fun insertMessage(
+        conversationId: String,
+        senderId: String,
+        text: String,
+        attachments: JSONArray = JSONArray(),
+        forwardMeta: JSONObject? = null
+    ): Result<ChatMessageItem?> = withContext(Dispatchers.IO) {
+        executeAuthed { token ->
+            val payload = JSONObject()
+                .put("conversation_id", conversationId)
+                .put("sender_id", senderId)
+                .put("text", text)
+            if (attachments.length() > 0) payload.put("attachments", attachments)
+            if (forwardMeta != null) payload.put("forward_meta", forwardMeta)
+
+            val req = baseHeaders(token)
+                .addHeader("Prefer", "return=representation")
+                .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/messages")
+                .post(payload.toString().toRequestBody(jsonMedia))
+                .build()
+            http.newCall(req).execute().use { res ->
+                val body = res.body?.string().orEmpty()
+                if (res.code == 401) throw UnauthorizedException()
+                if (!res.isSuccessful) throw IllegalStateException("Send failed (${res.code}): $body")
+                json.decodeFromString<List<ChatMessageItem>>(body).firstOrNull()
+            }
+        }
+    }
+
+    suspend fun deleteMessage(messageId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        executeAuthed { token ->
+            val req = baseHeaders(token)
+                .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/messages?id=eq.$messageId")
+                .delete()
+                .build()
+            http.newCall(req).execute().use { res ->
+                if (res.code == 401) throw UnauthorizedException()
+                if (!res.isSuccessful) throw IllegalStateException("Delete failed (${res.code})")
+            }
+        }
+    }
+
+    suspend fun uploadUserNoteFile(
+        filePath: String,
+        bytes: ByteArray,
+        mimeType: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        executeAuthed { token ->
+            val req = Request.Builder()
+                .addHeader("apikey", LinkUpConfig.SUPABASE_ANON_KEY)
+                .addHeader("Authorization", "Bearer $token")
+                .addHeader("x-upsert", "true")
+                .url("${LinkUpConfig.GATEWAY_BASE}/storage/v1/object/user_notes/$filePath")
+                .post(bytes.toRequestBody(mimeType.toMediaTypeOrNull()))
+                .build()
+            http.newCall(req).execute().use { res ->
+                if (res.code == 401) throw UnauthorizedException()
+                if (!res.isSuccessful) throw IllegalStateException("Upload failed (${res.code})")
+                "${LinkUpConfig.GATEWAY_BASE}/storage/v1/object/public/user_notes/$filePath"
+            }
+        }
+    }
+
+    suspend fun deleteUserNotePaths(paths: List<String>): Result<Unit> = withContext(Dispatchers.IO) {
+        if (paths.isEmpty()) return@withContext Result.success(Unit)
+        executeAuthed { token ->
+            val payload = JSONObject().put("prefixes", JSONArray(paths)).toString()
+            val req = baseHeaders(token)
+                .url("${LinkUpConfig.GATEWAY_BASE}/storage/v1/object/user_notes")
+                .delete(payload.toRequestBody(jsonMedia))
+                .build()
+            http.newCall(req).execute().use { res ->
+                if (res.code == 401) throw UnauthorizedException()
+            }
+        }
+    }
 
     private suspend fun <T> executeAuthed(block: (token: String) -> T): Result<T> {
         val session = getValidSession()
