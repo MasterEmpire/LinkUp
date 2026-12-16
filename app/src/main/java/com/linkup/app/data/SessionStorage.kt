@@ -48,7 +48,57 @@ class SessionStorage(context: Context) {
         }
     }
 
-    fun clearSession() {
+        fun saveBooksCatalog(books: List<BookItem>) {
+        prefs.edit()
+            .putString("linkup_books_catalog", json.encodeToString(books))
+            .putLong("linkup_books_catalog_ts", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun loadBooksCatalog(maxAgeMs: Long = 6 * 60 * 60 * 1000L): Pair<List<BookItem>, Boolean> {
+        val raw = prefs.getString("linkup_books_catalog", null) ?: return emptyList<BookItem>() to false
+        val ts = prefs.getLong("linkup_books_catalog_ts", 0L)
+        return try {
+            val list = json.decodeFromString<List<BookItem>>(raw)
+            val isFresh = list.isNotEmpty() && (System.currentTimeMillis() - ts) < maxAgeMs
+            list to isFresh
+        } catch (_: Exception) {
+            emptyList<BookItem>() to false
+        }
+    }
+
+    fun saveUniversitiesCatalog(unis: List<UniversityItem>) {
+        prefs.edit()
+            .putString("linkup_universities_catalog", json.encodeToString(unis))
+            .putLong("linkup_universities_catalog_ts", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun loadUniversitiesCatalog(maxAgeMs: Long = 6 * 60 * 60 * 1000L): Pair<List<UniversityItem>, Boolean> {
+        val raw = prefs.getString("linkup_universities_catalog", null) ?: return emptyList<UniversityItem>() to false
+        val ts = prefs.getLong("linkup_universities_catalog_ts", 0L)
+        return try {
+            val list = json.decodeFromString<List<UniversityItem>>(raw)
+            val isFresh = list.isNotEmpty() && (System.currentTimeMillis() - ts) < maxAgeMs
+            list to isFresh
+        } catch (_: Exception) {
+            emptyList<UniversityItem>() to false
+        }
+    }
+
+    fun saveLastReadBook(book: LastReadBook) {
+        prefs.edit().putString("linkup_last_book", json.encodeToString(book)).apply()
+    }
+
+    fun loadLastReadBook(): LastReadBook? {
+        val raw = prefs.getString("linkup_last_book", null) ?: return null
+        return try {
+            json.decodeFromString<LastReadBook>(raw)
+        } catch (_: Exception) {
+            null
+        }
+    }
+fun clearSession() {
         prefs.edit().remove("auth_session").apply()
     }
 }
