@@ -158,6 +158,7 @@ fun ChatRoomScreen(
     var peerPro by remember(target.key) { mutableStateOf(false) }
 
     var loading by remember(target.key) { mutableStateOf(activeConvId != null) }
+    var initialScrolled by remember(target.key) { mutableStateOf(false) }
     var hasOlder by remember(target.key) { mutableStateOf(false) }
     var loadingOlder by remember(target.key) { mutableStateOf(false) }
     var kickedNotice by remember(target.key) { mutableStateOf(false) }
@@ -258,55 +259,53 @@ fun ChatRoomScreen(
     LaunchedEffect(activeConvId) {
         val cid = activeConvId ?: run { loading = false; return@LaunchedEffect }
         loading = true
-
-        supabase.fetchConversationMessages(cid, limit = 50).onSuccess { descList ->
-            hasOlder = descList.size == 50
-            messages.clear()
-            messages.addAll(descList.reversed())
-            if (!target.targetMessageId.isNullOrBlank()) {
-                val tIdx = messages.indexOfFirst { it.id == target.targetMessageId }
-                if (tIdx >= 0) listState.scrollToItem(tIdx)
-            } else if (messages.isNotEmpty()) {
-                listState.scrollToItem(messages.lastIndex)
+        initialScrolled = false
+        try {
+            supabase.fetchConversationMessages(cid, limit = 50).onSuccess { descList ->
+                hasOlder = descList.size == 50
+                messages.clear()
+                messages.addAll(descList.reversed())
+            }.onFailure { err ->
+                Toast.makeText(context, err.message ?: "Failed to load messages", Toast.LENGTH_SHORT).show()
             }
-        }
 
-        if (isGroup) {
-            supabase.fetchGroupRow(cid)?.let { row ->
-                if (!row.title.isNullOrBlank()) groupTitle = row.title
-                groupAvatar = row.avatarUrl
-                groupMetadata = row.metadata
-            }
-            val rawMems = supabase.fetchGroupMembersRaw(cid)
-            val memIds = rawMems.map { it.userId }
-            val senderIds = messages.mapNotNull { it.senderId }
-            val allIds = (memIds + senderIds).distinct()
-            val profiles = supabase.fetchPublicProfilesBatch(allIds).associateBy { it.id }
-
-            members.clear()
-            allIds.forEach { uid ->
-                val mem = rawMems.firstOrNull { it.userId == uid }
-                val prof = profiles[uid]
-                members[uid] = ChatMemberUi(
-                    userId = uid,
-                    role = mem?.role,
-                    isCurrentMember = mem != null,
-                    name = prof?.fullName ?: "Unknown User",
-                    avatar = prof?.avatarUrl.orEmpty(),
-                    isPro = prof?.isPro == true,
-                    mutedUntil = mem?.mutedUntil
-                )
-                if (uid == currentUser.id) {
-                    myRole = mem?.role
-                    myMutedUntil = mem?.mutedUntil
-                    if (mem != null) isPreview = false
+            if (isGroup) {
+                supabase.fetchGroupRow(cid)?.let { row ->
+                    if (!row.title.isNullOrBlank()) groupTitle = row.title
+                    groupAvatar = row.avatarUrl
+                    groupMetadata = row.metadata
                 }
-            }
-        } else {
-            otherReadAt = supabase.fetchOtherReadReceipt(cid, currentUser.id)
-        }
+                val rawMems = supabase.fetchGroupMembersRaw(cid)
+                val memIds = rawMems.map { it.userId }
+                val senderIds = messages.mapNotNull { it.senderId }
+                val allIds = (memIds + senderIds).distinct()
+                val profiles = supabase.fetchPublicProfilesBatch(allIds).associateBy { it.id }
 
-        loading = false
+                members.clear()
+                allIds.forEach { uid ->
+                    val mem = rawMems.firstOrNull { it.userId == uid }
+                    val prof = profiles[uid]
+                    members[uid] = ChatMemberUi(
+                        userId = uid,
+                        role = mem?.role,
+                        isCurrentMember = mem != null,
+                        name = prof?.fullName ?: "Unknown User",
+                        avatar = prof?.avatarUrl.orEmpty(),
+                        isPro = prof?.isPro == true,
+                        mutedUntil = mem?.mutedUntil
+                    )
+                    if (uid == currentUser.id) {
+                        myRole = mem?.role
+                        myMutedUntil = mem?.mutedUntil
+                        if (mem != null) isPreview = false
+                    }
+                }
+            } else {
+                otherReadAt = supabase.fetchOtherReadReceipt(cid, currentUser.id)
+            }
+        } finally {
+            loading = false
+        }
         supabase.markConversationRead(cid, currentUser.id)
 
         realtime.subscribeRoom(
@@ -387,10 +386,19 @@ fun ChatRoomScreen(
         }
     }
 
+    LaunchedEffect(loading, messages.size) {
+        if (!loading && !initialScrolled && messages.isNotEmpty()) {
+            initialScrolled = true
+            val idx = target.targetMessageId?.let { tid -> messages.indexOfFirst { it.id == tid }.takeIf { it >= 0 } }
+                ?: messages.lastIndex
+            listState.scrollToItem(idx)
+        }
+    }
+
     val nearTop by remember { derivedStateOf { listState.firstVisibleItemIndex <= 2 } }
-    LaunchedEffect(nearTop, hasOlder, loading) {
+    LaunchedEffect(nearTop, hasOlder, loading, initialScrolled) {
         val cid = activeConvId ?: return@LaunchedEffect
-        if (nearTop && hasOlder && !loading && !loadingOlder && messages.isNotEmpty()) {
+        if (nearTop && initialScrolled && hasOlder && !loading && !loadingOlder && messages.isNotEmpty()) {
             val oldest = messages.firstOrNull { !it.id.startsWith("temp-") && !it.createdAt.isNullOrBlank() } ?: return@LaunchedEffect
             loadingOlder = true
             supabase.fetchConversationMessages(cid, limit = 50, beforeIso = oldest.createdAt).onSuccess { olderDesc ->
