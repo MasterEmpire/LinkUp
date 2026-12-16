@@ -58,6 +58,10 @@ import com.linkup.app.ui.screens.HomeScreen
 import com.linkup.app.ui.screens.ModulePlaceholderScreen
 import com.linkup.app.ui.screens.ProfileShellScreen
 import com.linkup.app.ui.screens.QuickAuthScreen
+import com.linkup.app.ui.connect.ConnectScreen
+import com.linkup.app.ui.connect.DiscoveryScreen
+import com.linkup.app.ui.connect.GlobalSearchOverlay
+import com.linkup.app.ui.connect.NotesScreen
 import com.linkup.app.ui.exams.ExamPavilionScreen
 import com.linkup.app.ui.flashcards.FlashcardPavilionScreen
 import com.linkup.app.ui.math.MathVisualizerScreen
@@ -184,10 +188,38 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                     }
                                 )
-                                AppTab.CONNECT -> ModulePlaceholderScreen(
-                                    title = t("nav_connect", "Connect"),
-                                    subtitle = "Squad Chats, Notes, and Live Audio Stages arrive in Phase 3.",
-                                    phaseLabel = "PHASE 3"
+                                AppTab.CONNECT -> ConnectScreen(
+                                    state = state,
+                                    storage = vm.storage,
+                                    t = t,
+                                    onNavigateTab = vm::setTab,
+                                    onOpenMiron = {
+                                        Toast.makeText(context, "Miron AI Chat arrives in Miron phase", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onOpenNotes = {
+                                        vm.handleNotesEntryTap {
+                                            Toast.makeText(context, t("sq_saved_notes", "Saved to My Notes"), Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    onOpenDiscovery = vm::openDiscovery,
+                                    onOpenSearch = vm::openGlobalSearch,
+                                    onOpenChat = { chat ->
+                                        if (state.forwardTarget != null) {
+                                            vm.executeForwardToChat(chat) { msg ->
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        } else {
+                                            Toast.makeText(context, "Opening ${chat.title ?: chat.otherUserName ?: "Chat"} — Chat Room arrives in Connect Step 2!", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    onJoinSquad = { squadId ->
+                                        vm.joinSquad(squadId) { msg ->
+                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    onCancelForward = vm::cancelForward,
+                                    onLoadSquadsTab = vm::loadSuggestedSquads,
+                                    onLoadClassTab = vm::loadCampusClasses
                                 )
                                 AppTab.PROFILE -> ProfileShellScreen(
                                     state = state,
@@ -200,6 +232,50 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                         }
                     }
                 }
+            }
+
+            // Connect Step 1 Overlays (Notes, Discovery, Global Search)
+            if (state.isNotesOpen && state.session != null) {
+                NotesScreen(
+                    currentUserId = state.session!!.user.id,
+                    supabase = vm.supabase,
+                    storage = vm.storage,
+                    realtime = vm.realtime,
+                    t = t,
+                    onDraftChanged = vm::bumpDraftTick,
+                    onOpenBookAtPage = { book, page -> vm.openBook(book, page) },
+                    onForwardNote = vm::startForward,
+                    onClose = vm::closeNotes
+                )
+            }
+
+            if (state.isDiscoveryOpen && state.session != null) {
+                DiscoveryScreen(
+                    currentUserId = state.session!!.user.id,
+                    supabase = vm.supabase,
+                    t = t,
+                    onStartChat = { peer ->
+                        vm.closeDiscovery()
+                        Toast.makeText(context, "DM with ${peer.fullName ?: peer.username} arrives in Connect Step 2!", Toast.LENGTH_SHORT).show()
+                    },
+                    onOpenSearch = vm::openGlobalSearch,
+                    onClose = vm::closeDiscovery
+                )
+            }
+
+            if (state.isGlobalSearchOpen && state.session != null) {
+                GlobalSearchOverlay(
+                    currentUserId = state.session!!.user.id,
+                    supabase = vm.supabase,
+                    t = t,
+                    onSelectUser = { userItem ->
+                        Toast.makeText(context, "DM with ${userItem.title} arrives in Connect Step 2!", Toast.LENGTH_SHORT).show()
+                    },
+                    onSelectGroup = { groupItem ->
+                        Toast.makeText(context, "Opening ${groupItem.title} arrives in Connect Step 2!", Toast.LENGTH_SHORT).show()
+                    },
+                    onClose = vm::closeGlobalSearch
+                )
             }
 
             // Fullscreen Native Math Step Visualizer Overlay
