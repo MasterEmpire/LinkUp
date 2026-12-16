@@ -20,27 +20,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.text.style.TextAlign
+import com.linkup.app.ui.components.SleekBottomSheet
+import com.linkup.app.ui.components.SleekModalDialog
+import com.linkup.app.ui.components.SleekPrimaryButton
+import com.linkup.app.ui.components.SleekSecondaryButton
+import com.linkup.app.ui.components.SleekTextField
+import com.linkup.app.ui.components.bounceClick
+import com.linkup.app.ui.theme.LinkUpIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -112,7 +105,6 @@ private fun extractFibAnswers(el: JsonElement?): List<String> {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PageQuestionsSheet(
     questions: List<MappedQuestion>,
@@ -126,7 +118,6 @@ fun PageQuestionsSheet(
     val colors = LinkUpTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var qIndex by remember { mutableIntStateOf(0) }
     val q = questions[qIndex.coerceIn(0, questions.lastIndex)]
@@ -165,12 +156,7 @@ fun PageQuestionsSheet(
     val qType = (q.questionType ?: "multiple_choice").lowercase()
     val isGraded = gradedQs[q.id] == true
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.surface,
-        contentColor = colors.textPrimary
-    ) {
+    SleekBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -204,8 +190,16 @@ fun PageQuestionsSheet(
                     fontFamily = FontFamily.Monospace
                 )
                 Spacer(Modifier.width(8.dp))
-                IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = colors.textSecondary)
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(colors.bg.copy(alpha = 0.6f))
+                        .border(1.dp, colors.border, CircleShape)
+                        .bounceClick(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(LinkUpIcons.X, contentDescription = "Close", tint = colors.textSecondary, modifier = Modifier.size(14.dp))
                 }
             }
             HorizontalDivider(color = colors.border)
@@ -254,10 +248,10 @@ fun PageQuestionsSheet(
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Icon(
-                                        imageVector = if (valBool) Icons.Rounded.Check else Icons.Rounded.Close,
+                                        imageVector = if (valBool) LinkUpIcons.Check else LinkUpIcons.X,
                                         contentDescription = null,
                                         tint = borderColor,
-                                        modifier = Modifier.size(24.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                     Spacer(Modifier.height(6.dp))
                                     Text(label, color = colors.textPrimary, fontWeight = FontWeight.Bold)
@@ -294,18 +288,14 @@ fun PageQuestionsSheet(
                                 )
                             }
                             if (!isGraded) {
-                                Button(
+                                SleekPrimaryButton(
+                                    text = t("check", "Check"),
+                                    leadingIcon = LinkUpIcons.CheckCircle,
                                     onClick = {
                                         gradedQs[q.id] = true
                                         trackAttempt(q, JSONArray(currentList))
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color(0xFF0C0C0C)),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(t("check", "Check"), fontWeight = FontWeight.Bold)
-                                }
+                                    }
+                                )
                             }
                         }
                     }
@@ -328,16 +318,14 @@ fun PageQuestionsSheet(
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (!isGraded) {
-                            Button(
+                            SleekPrimaryButton(
+                                text = t("check", "Check"),
+                                leadingIcon = LinkUpIcons.CheckCircle,
                                 onClick = {
                                     gradedQs[q.id] = true
                                     trackAttempt(q, currentText)
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color(0xFF0C0C0C)),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text(t("check", "Check"), fontWeight = FontWeight.Bold)
-                            }
+                                }
+                            )
                         }
                     }
 
@@ -430,11 +418,11 @@ fun PageQuestionsSheet(
                         enabled = qIndex > 0,
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .background(colors.bg)
-                            .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                            .border(1.dp, colors.border, RoundedCornerShape(10.dp))
                     ) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous", tint = colors.textPrimary)
+                        Icon(LinkUpIcons.ChevronLeft, contentDescription = "Previous", tint = colors.textPrimary, modifier = Modifier.size(17.dp))
                     }
                     IconButton(
                         onClick = {
@@ -446,11 +434,11 @@ fun PageQuestionsSheet(
                         enabled = qIndex < questions.lastIndex,
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .background(colors.bg)
-                            .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                            .border(1.dp, colors.border, RoundedCornerShape(10.dp))
                     ) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = "Next", tint = colors.textPrimary)
+                        Icon(LinkUpIcons.ChevronRight, contentDescription = "Next", tint = colors.textPrimary, modifier = Modifier.size(17.dp))
                     }
                 }
 
@@ -459,22 +447,20 @@ fun PageQuestionsSheet(
                         onClick = { reportTargetId = q.id },
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .background(colors.liveRed.copy(alpha = 0.1f))
-                            .border(1.dp, colors.liveRed.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
+                            .border(1.dp, colors.liveRed.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
                     ) {
-                        Icon(Icons.Rounded.Warning, contentDescription = "Report", tint = colors.liveRed, modifier = Modifier.size(16.dp))
+                        Icon(LinkUpIcons.AlertTriangle, contentDescription = "Report", tint = colors.liveRed, modifier = Modifier.size(15.dp))
                     }
 
                     if (isGraded) {
-                        OutlinedButton(
-                            onClick = { showExplanation = !showExplanation },
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(t("explain", "Explain"), color = colors.accentTeal, fontWeight = FontWeight.Bold)
-                        }
+                        SleekSecondaryButton(
+                            text = t("explain", "Explain"),
+                            leadingIcon = LinkUpIcons.BookOpen,
+                            contentColor = colors.accentTeal,
+                            onClick = { showExplanation = !showExplanation }
+                        )
                     }
                 }
             }
@@ -482,37 +468,34 @@ fun PageQuestionsSheet(
     }
 
     reportTargetId?.let { targetId ->
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { if (!isReporting) reportTargetId = null },
-            containerColor = colors.surface,
-            title = {
-                Text(t("exam_report_issue", "Report Issue"), color = colors.textPrimary, fontWeight = FontWeight.Bold)
-            },
-            text = {
+            dismissOnBackAndOutside = !isReporting,
+            icon = LinkUpIcons.AlertTriangle,
+            iconTint = colors.liveRed,
+            eyebrow = "FEEDBACK",
+            title = t("exam_report_issue", "Report Issue"),
+            body = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = t("ac_report_desc", "Did you find an error, typo, or invalid option? Describe it below (optional)."),
                         color = colors.textSecondary,
-                        fontSize = 13.sp
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
                     )
-                    OutlinedTextField(
+                    SleekTextField(
                         value = reportText,
                         onValueChange = { reportText = it },
-                        minLines = 3,
-                        placeholder = { Text(t("ac_report_ph", "E.g. Correct answer should be Option B...")) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = colors.accentTeal,
-                            unfocusedBorderColor = colors.border,
-                            focusedTextColor = colors.textPrimary,
-                            unfocusedTextColor = colors.textPrimary
-                        ),
-                        modifier = Modifier.fillMaxWidth()
+                        placeholder = t("ac_report_ph", "E.g. Correct answer should be Option B..."),
+                        singleLine = false
                     )
                 }
             },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = t("ac_report_submit", "Submit Report"),
                     enabled = !isReporting,
+                    isLoading = isReporting,
                     onClick = {
                         isReporting = true
                         scope.launch {
@@ -527,15 +510,15 @@ fun PageQuestionsSheet(
                             isReporting = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color(0xFF0C0C0C))
-                ) {
-                    Text(t("ac_report_submit", "Submit Report"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(enabled = !isReporting, onClick = { reportTargetId = null }) {
-                    Text(t("common_cancel", "Cancel"), color = colors.textSecondary)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SleekSecondaryButton(
+                    text = t("common_cancel", "Cancel"),
+                    enabled = !isReporting,
+                    contentColor = colors.textSecondary,
+                    onClick = { reportTargetId = null },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
