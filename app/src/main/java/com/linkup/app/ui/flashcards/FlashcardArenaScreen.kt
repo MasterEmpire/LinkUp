@@ -28,22 +28,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.WorkspacePremium
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import com.linkup.app.ui.components.SleekPrimaryButton
+import com.linkup.app.ui.components.SleekSecondaryButton
+import com.linkup.app.ui.components.bounceClick
+import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.theme.LinkUpIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -273,18 +266,19 @@ fun FlashcardArenaScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        onClick = {
-                            flushBatchQueue()
-                            onClose()
-                        },
+                    Box(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(colors.surface)
+                            .background(colors.surfaceElevated)
                             .border(1.dp, colors.border, CircleShape)
+                            .bounceClick {
+                                flushBatchQueue()
+                                onClose()
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                        Icon(LinkUpIcons.X, contentDescription = "Close", tint = colors.textSecondary, modifier = Modifier.size(17.dp))
                     }
 
                     Text(
@@ -342,7 +336,7 @@ fun FlashcardArenaScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = if (isLocked) Icons.Rounded.WorkspacePremium else Icons.Rounded.Bookmark,
+                                    imageVector = if (isLocked) LinkUpIcons.Award else LinkUpIcons.Bookmark,
                                     contentDescription = null,
                                     tint = if (isLocked) Color(0xFFF1C40F) else if (isActive) colors.accentTeal else colors.textSecondary,
                                     modifier = Modifier.size(13.dp)
@@ -392,7 +386,7 @@ fun FlashcardArenaScreen(
 
                         currentCard == null -> {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Rounded.Inventory2, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(40.dp))
+                                Icon(LinkUpIcons.Archive, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(38.dp))
                                 Spacer(Modifier.height(10.dp))
                                 Text(t("ac_no_ch_cards_title", "No Cards in Chapter"), color = colors.textPrimary, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(4.dp))
@@ -415,12 +409,10 @@ fun FlashcardArenaScreen(
                                         rotationY = rotation
                                         cameraDistance = 12f * density
                                     }
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(colors.surface)
-                                    .border(
-                                        1.2.dp,
-                                        if (rotation > 90f) colors.accentTeal.copy(alpha = 0.45f) else colors.border,
-                                        RoundedCornerShape(24.dp)
+                                    .sleekCard(
+                                        shape = RoundedCornerShape(26.dp),
+                                        containerColor = colors.surfaceElevated,
+                                        accentGlow = if (rotation > 90f) colors.accentTeal else null
                                     )
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
@@ -464,7 +456,7 @@ fun FlashcardArenaScreen(
                                         }
 
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(14.dp))
+                                            Icon(LinkUpIcons.RotateCw, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(14.dp))
                                             Spacer(Modifier.width(6.dp))
                                             Text(
                                                 text = t("flashcards_tap_reveal", "Tap card to reveal answer"),
@@ -506,7 +498,7 @@ fun FlashcardArenaScreen(
                                         }
 
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(14.dp))
+                                            Icon(LinkUpIcons.Bookmark, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(14.dp))
                                             Spacer(Modifier.width(6.dp))
                                             Text(
                                                 text = currentCard.ref?.takeIf { it.isNotBlank() } ?: deckTitle,
@@ -532,22 +524,12 @@ fun FlashcardArenaScreen(
                             .padding(horizontal = 20.dp, vertical = 16.dp)
                     ) {
                         if (!isFlipped) {
-                            Button(
+                            SleekSecondaryButton(
+                                text = t("flashcards_show_answer", "Show Answer"),
+                                leadingIcon = LinkUpIcons.Eye,
                                 onClick = { isFlipped = true },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = colors.surface,
-                                    contentColor = colors.textPrimary
-                                ),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(52.dp)
-                                    .border(1.dp, colors.border, RoundedCornerShape(16.dp))
-                            ) {
-                                Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(t("flashcards_show_answer", "Show Answer"), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                            }
+                                modifier = Modifier.fillMaxWidth().height(52.dp)
+                            )
                         } else {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -593,7 +575,7 @@ fun FlashcardArenaScreen(
                         .border(2.dp, colors.accentTeal, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(38.dp))
+                    Icon(LinkUpIcons.Award, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(38.dp))
                 }
                 Spacer(Modifier.height(18.dp))
                 Text(
@@ -627,7 +609,8 @@ fun FlashcardArenaScreen(
                 }
 
                 Spacer(Modifier.height(28.dp))
-                Button(
+                SleekSecondaryButton(
+                    text = t("flashcards_review_again", "Review Again"),
                     onClick = {
                         isCompleted = false
                         currentIndex = 0
@@ -635,21 +618,14 @@ fun FlashcardArenaScreen(
                         goodCount = 0
                         easyCount = 0
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.surface, contentColor = colors.textPrimary),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text(t("flashcards_review_again", "Review Again"), fontWeight = FontWeight.Bold)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(Modifier.height(10.dp))
-                Button(
+                SleekPrimaryButton(
+                    text = t("flashcards_return_to_decks", "Return to Decks"),
                     onClick = onClose,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color(0xFF0C0C0C)),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text(t("flashcards_return_to_decks", "Return to Decks"), fontWeight = FontWeight.Bold)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
@@ -664,10 +640,8 @@ private fun SrsRateButton(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(tint.copy(alpha = 0.14f))
-            .border(1.dp, tint.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .sleekCard(shape = RoundedCornerShape(14.dp), containerColor = tint.copy(alpha = 0.14f), accentGlow = tint)
+            .bounceClick(onClick = onClick)
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
