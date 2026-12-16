@@ -29,24 +29,43 @@ jobs:
         run: gradle assembleRelease
 
       - name: Sign APK
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          # 1. Decode Keystore
-          echo "${{ secrets.SIGNING_KEY }}" | base64 -di > app/release.jks
-
-          # 2. Locate SDK Tools
+          # 1. Locate SDK Tools & Unsigned APK
           BUILD_TOOLS_DIR=$(ls -d ${ANDROID_SDK_ROOT}/build-tools/34.* | head -1)
-
-          # 3. Zipalign
           UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*release-unsigned.apk" -o -name "*release.apk" | head -1)
+
+          # 2. Zipalign
           $BUILD_TOOLS_DIR/zipalign -v 4 "$UNSIGNED_APK" app/build/outputs/apk/release/linkup-aligned.apk
 
-          # 4. Sign
-          $BUILD_TOOLS_DIR/apksigner sign --ks app/release.jks \
-            --ks-pass pass:"${{ secrets.KEY_STORE_PASSWORD }}" \
-            --ks-key-alias "${{ secrets.ALIAS }}" \
-            --key-pass pass:"${{ secrets.KEY_PASSWORD }}" \
-            --out app/build/outputs/apk/release/linkup-release.apk \
-            app/build/outputs/apk/release/linkup-aligned.apk
+          # 3. Sign with org keystore if secrets exist, otherwise sign with temporary dev keystore
+          if [ -n "$SIGNING_KEY" ]; then
+            echo "$SIGNING_KEY" | base64 -di > app/release.jks
+            $BUILD_TOOLS_DIR/apksigner sign --ks app/release.jks \
+              --ks-pass pass:"$KEY_STORE_PASSWORD" \
+              --ks-key-alias "$ALIAS" \
+              --key-pass pass:"$KEY_PASSWORD" \
+              --out app/build/outputs/apk/release/linkup-release.apk \
+              app/build/outputs/apk/release/linkup-aligned.apk
+          else
+            echo "::warning::SIGNING_KEY secret is empty for MasterEmpire/LinkUp. Using temporary dev keystore. Grant org secret access to MasterEmpire/LinkUp for official signatures."
+            keytool -genkeypair -v \
+              -keystore app/dev-release.jks \
+              -storepass android -keypass android \
+              -alias linkup_dev \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -dname "CN=LinkUp Dev,O=LinkUp,C=ET"
+            $BUILD_TOOLS_DIR/apksigner sign --ks app/dev-release.jks \
+              --ks-pass pass:android \
+              --ks-key-alias linkup_dev \
+              --key-pass pass:android \
+              --out app/build/outputs/apk/release/linkup-release.apk \
+              app/build/outputs/apk/release/linkup-aligned.apk
+          fi
 
       - name: Upload Signed APK
         uses: actions/upload-artifact@v4
