@@ -24,8 +24,8 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.OutlinedFlag
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -127,7 +127,7 @@ fun ExamQuestionCard(
                 }
                 IconButton(onClick = onToggleFlag, modifier = Modifier.size(32.dp)) {
                     Icon(
-                        imageVector = if (isFlagged) Icons.Rounded.Flag else Icons.Rounded.OutlinedFlag,
+                        imageVector = if (isFlagged) Icons.Rounded.Flag else Icons.Outlined.Flag,
                         contentDescription = "Flag",
                         tint = if (isFlagged) colors.warning else colors.textSecondary,
                         modifier = Modifier.size(17.dp)
