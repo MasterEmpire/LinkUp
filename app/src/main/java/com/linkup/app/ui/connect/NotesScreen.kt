@@ -151,6 +151,7 @@ fun NotesScreen(
     var conversationId by remember { mutableStateOf<String?>(null) }
     val messages = remember { mutableStateListOf<ChatMessageItem>() }
     var loading by remember { mutableStateOf(true) }
+    var initialScrolled by remember { mutableStateOf(false) }
     var hasOlder by remember { mutableStateOf(false) }
     var loadingOlder by remember { mutableStateOf(false) }
     var isUploading by remember { mutableStateOf(false) }
@@ -230,32 +231,35 @@ fun NotesScreen(
 
     LaunchedEffect(currentUserId) {
         loading = true
-        supabase.getOrCreateNotes(currentUserId).onSuccess { cid ->
-            conversationId = cid
-            supabase.fetchConversationMessages(cid, limit = 50).onSuccess { descList ->
-                hasOlder = descList.size == 50
-                messages.clear()
-                messages.addAll(descList.reversed())
-                if (messages.isNotEmpty()) {
-                    listState.scrollToItem(messages.lastIndex)
+        initialScrolled = false
+        try {
+            supabase.getOrCreateNotes(currentUserId).onSuccess { cid ->
+                conversationId = cid
+                supabase.fetchConversationMessages(cid, limit = 50).onSuccess { descList ->
+                    hasOlder = descList.size == 50
+                    messages.clear()
+                    messages.addAll(descList.reversed())
+                }.onFailure { err ->
+                    Toast.makeText(context, err.message ?: "Failed to load notes", Toast.LENGTH_SHORT).show()
                 }
-            }
-            realtime.subscribeRoom(
-                conversationId = cid,
-                onInsert = { rec ->
-                    val msg = parseMessageRecord(rec)
-                    scope.launch {
-                        if (messages.none { it.id == msg.id }) {
-                            messages.add(msg)
+                realtime.subscribeRoom(
+                    conversationId = cid,
+                    onInsert = { rec ->
+                        val msg = parseMessageRecord(rec)
+                        scope.launch {
+                            if (messages.none { it.id == msg.id }) {
+                                messages.add(msg)
+                            }
                         }
+                    },
+                    onDelete = { deletedId ->
+                        scope.launch { messages.removeAll { it.id == deletedId } }
                     }
-                },
-                onDelete = { deletedId ->
-                    scope.launch { messages.removeAll { it.id == deletedId } }
-                }
-            )
+                )
+            }
+        } finally {
+            loading = false
         }
-        loading = false
     }
 
     DisposableEffect(Unit) {
@@ -266,9 +270,16 @@ fun NotesScreen(
         derivedStateOf { listState.firstVisibleItemIndex <= 2 }
     }
 
-    LaunchedEffect(nearTop, hasOlder, loading) {
+    LaunchedEffect(loading, messages.size) {
+        if (!loading && !initialScrolled && messages.isNotEmpty()) {
+            initialScrolled = true
+            listState.scrollToItem(messages.lastIndex)
+        }
+    }
+
+    LaunchedEffect(nearTop, hasOlder, loading, initialScrolled) {
         val cid = conversationId ?: return@LaunchedEffect
-        if (nearTop && hasOlder && !loading && !loadingOlder && messages.isNotEmpty()) {
+        if (nearTop && initialScrolled && hasOlder && !loading && !loadingOlder && messages.isNotEmpty()) {
             val oldest = messages.firstOrNull { !it.id.startsWith("temp-") && !it.createdAt.isNullOrBlank() } ?: return@LaunchedEffect
             loadingOlder = true
             supabase.fetchConversationMessages(cid, limit = 50, beforeIso = oldest.createdAt)
