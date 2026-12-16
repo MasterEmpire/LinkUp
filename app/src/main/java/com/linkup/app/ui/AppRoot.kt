@@ -19,25 +19,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.WifiOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +44,15 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.linkup.app.data.AppTab
 import com.linkup.app.ui.components.MagicBottomNav
+import com.linkup.app.ui.components.SleekModalDialog
+import com.linkup.app.ui.components.SleekPrimaryButton
+import com.linkup.app.ui.components.SleekSecondaryButton
+import com.linkup.app.ui.components.bounceClick
+import com.linkup.app.ui.theme.LinkUpIcons
+import dev.chrisbanes.haze.HazeDefaults
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeChild
 import com.linkup.app.ui.screens.HomeScreen
 import com.linkup.app.ui.screens.ModulePlaceholderScreen
 import com.linkup.app.ui.screens.ProfileShellScreen
@@ -92,6 +91,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
         val t: (String, String) -> String = { key, fallback -> vm.t(key, fallback) }
 
         Box(modifier = Modifier.fillMaxSize().background(colors.bg)) {
+            val hazeState = remember { HazeState() }
             when {
                 state.isCheckingAuth || (state.session != null && !state.isProfileLoaded) -> {
                     Column(
@@ -99,13 +99,13 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        CircularProgressIndicator(color = colors.accentTeal, strokeWidth = 3.dp)
+                        CircularProgressIndicator(color = colors.accentTeal, strokeWidth = 2.5.dp)
                         Spacer(Modifier.height(16.dp))
                         Text(
                             text = t("app_init", "INITIALIZING LINKUP"),
                             color = colors.accentTeal,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 2.sp
                         )
                     }
@@ -129,22 +129,12 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                 }
 
                 else -> {
-                    Scaffold(
-                        containerColor = colors.bg,
-                        bottomBar = {
-                            MagicBottomNav(
-                                activeTab = state.activeTab,
-                                onSelectTab = vm::setTab,
-                                t = t,
-                                hasActiveLive = state.liveStudySessions.isNotEmpty(),
-                                connectUnreadCount = state.connectUnreadCount
-                            )
-                        }
-                    ) { innerPadding ->
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        // Main Tab Content (Haze source sibling of floating bottom nav)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(bottom = innerPadding.calculateBottomPadding())
+                                .haze(state = hazeState)
                         ) {
                             when (state.activeTab) {
                                 AppTab.HOME -> HomeScreen(
@@ -234,10 +224,21 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                 )
                             }
                         }
+
+                        // Floating Frosted-Glass Pill Dock
+                        Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+                            MagicBottomNav(
+                                activeTab = state.activeTab,
+                                onSelectTab = vm::setTab,
+                                t = t,
+                                hasActiveLive = state.liveStudySessions.isNotEmpty(),
+                                connectUnreadCount = state.connectUnreadCount,
+                                hazeState = hazeState
+                            )
+                        }
                     }
                 }
             }
-
             // Fullscreen Native Math Step Visualizer Overlay
             if (state.isMathVisualizerOpen) {
                 MathVisualizerScreen(onClose = vm::closeMathVisualizer)
@@ -394,7 +395,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                 )
             }
 
-            // Global Floating Offline / Connection Restored Banner
+            // Global Floating Offline / Connection Restored Pill
             AnimatedVisibility(
                 visible = state.showOfflineBanner,
                 enter = slideInVertically { -it },
@@ -404,28 +405,32 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                     .statusBarsPadding()
                     .padding(top = 12.dp, start = 20.dp, end = 20.dp)
             ) {
+                val pillAccent = if (state.isOffline) colors.liveRed else colors.accentTeal
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            if (state.isOffline) colors.surface.copy(alpha = 0.96f)
-                            else Color(0xFF132D28)
+                        .clip(RoundedCornerShape(99.dp))
+                        .hazeChild(
+                            state = hazeState,
+                            style = HazeDefaults.style(
+                                backgroundColor = colors.surfaceElevated.copy(alpha = 0.85f),
+                                blurRadius = 18.dp
+                            )
                         )
                         .border(
                             1.dp,
-                            if (state.isOffline) colors.border else colors.accentTeal.copy(alpha = 0.5f),
-                            RoundedCornerShape(12.dp)
+                            Brush.verticalGradient(listOf(pillAccent.copy(alpha = 0.55f), pillAccent.copy(alpha = 0.2f))),
+                            RoundedCornerShape(99.dp)
                         )
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = if (state.isOffline) Icons.Rounded.WifiOff else Icons.Rounded.Wifi,
+                        imageVector = if (state.isOffline) LinkUpIcons.WifiOff else LinkUpIcons.Wifi,
                         contentDescription = null,
-                        tint = if (state.isOffline) colors.liveRed else colors.accentTeal,
-                        modifier = Modifier.size(18.dp)
+                        tint = pillAccent,
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(9.dp))
                     Text(
                         text = if (state.isOffline) {
                             t("common_offline", "Offline. Waiting for network...")
@@ -433,134 +438,98 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                             t("common_connection_restored", "Connection restored.")
                         },
                         color = if (state.isOffline) colors.textPrimary else colors.accentTeal,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(onClick = vm::dismissOfflineBanner, modifier = Modifier.size(22.dp)) {
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .bounceClick(onClick = vm::dismissOfflineBanner),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = LinkUpIcons.X,
                             contentDescription = "Dismiss",
                             tint = colors.textSecondary,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                 }
             }
 
-            // Primary Phone Transfer Prompt (Device Guard)
+            // Primary Phone Transfer Prompt (Sleek Modal)
             state.primaryTransferPrompt?.let { currentPrimary ->
-                AlertDialog(
+                SleekModalDialog(
                     onDismissRequest = {},
-                    containerColor = colors.surface,
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Rounded.PhoneAndroid,
-                            contentDescription = null,
-                            tint = colors.warning,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    },
-                    title = {
-                        Text(
-                            text = t("device_transfer_title", "Transfer Primary Phone?"),
-                            color = colors.textPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    text = {
+                    dismissOnBackAndOutside = false,
+                    icon = LinkUpIcons.Smartphone,
+                    iconTint = colors.warning,
+                    eyebrow = "DEVICE GUARD",
+                    title = t("device_transfer_title", "Transfer Primary Phone?"),
+                    body = {
                         Text(
                             text = t(
                                 "device_transfer_desc",
                                 "Your primary phone is currently {device}. Setting this phone as your active device will disconnect your old phone."
                             ).replace("{device}", currentPrimary),
                             color = colors.textSecondary,
+                            fontSize = 13.5.sp,
+                            lineHeight = 20.sp,
                             textAlign = TextAlign.Center
                         )
                     },
-                    confirmButton = {
-                        Button(
+                    actions = {
+                        SleekPrimaryButton(
+                            text = t("device_switch_phone", "Switch Phone"),
                             onClick = { vm.launchDeviceSync(forceTransfer = true) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accentTeal,
-                                contentColor = Color(0xFF0C0C0C)
-                            )
-                        ) {
-                            Text(t("device_switch_phone", "Switch Phone"), fontWeight = FontWeight.Bold)
-                        }
-                    },
-                    dismissButton = {
-                        OutlinedButton(onClick = vm::signOut) {
-                            Text(t("common_cancel", "Cancel"), color = colors.textSecondary)
-                        }
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        SleekSecondaryButton(
+                            text = t("common_cancel", "Cancel"),
+                            onClick = vm::signOut,
+                            contentColor = colors.textSecondary,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 )
             }
 
-            // Single-Stream Lease Conflict Blocking Barrier
+            // Single-Stream Lease Conflict Barrier (Sleek Modal)
             state.leaseConflictHolder?.let { holder ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(0xF50A0A0E))
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(colors.surface)
-                            .border(1.dp, colors.warning.copy(alpha = 0.45f), RoundedCornerShape(24.dp))
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Pause,
-                            contentDescription = null,
-                            tint = colors.warning,
-                            modifier = Modifier.size(38.dp)
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            text = t("device_active_another_title", "Active on Another Device"),
-                            color = colors.textPrimary,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(Modifier.height(8.dp))
+                SleekModalDialog(
+                    onDismissRequest = {},
+                    dismissOnBackAndOutside = false,
+                    icon = LinkUpIcons.Pause,
+                    iconTint = colors.warning,
+                    eyebrow = "SESSION LOCKED",
+                    title = t("device_active_another_title", "Active on Another Device"),
+                    body = {
                         Text(
                             text = t(
                                 "device_active_another_desc",
                                 "Your account is currently active on {device}. Sessions are single-stream."
                             ).replace("{device}", holder),
                             color = colors.textSecondary,
-                            fontSize = 13.sp,
+                            fontSize = 13.5.sp,
+                            lineHeight = 20.sp,
                             textAlign = TextAlign.Center
                         )
-                        Spacer(Modifier.height(20.dp))
-                        Button(
+                    },
+                    actions = {
+                        SleekPrimaryButton(
+                            text = t("device_resume_here", "Resume on this Device"),
                             onClick = vm::resumeLeaseHere,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accentTeal,
-                                contentColor = Color(0xFF0C0C0C)
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
-                        ) {
-                            Text(t("device_resume_here", "Resume on this Device"), fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        SleekSecondaryButton(
+                            text = t("device_sign_out", "Sign Out"),
                             onClick = vm::signOut,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth().height(46.dp)
-                        ) {
-                            Text(t("device_sign_out", "Sign Out"), color = colors.textSecondary)
-                        }
+                            contentColor = colors.textSecondary,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
-                }
+                )
             }
         }
     }
