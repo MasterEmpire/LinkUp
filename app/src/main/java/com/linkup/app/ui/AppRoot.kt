@@ -58,10 +58,13 @@ import com.linkup.app.ui.screens.HomeScreen
 import com.linkup.app.ui.screens.ModulePlaceholderScreen
 import com.linkup.app.ui.screens.ProfileShellScreen
 import com.linkup.app.ui.screens.QuickAuthScreen
+import com.linkup.app.ui.connect.ChatRoomScreen
 import com.linkup.app.ui.connect.ConnectScreen
 import com.linkup.app.ui.connect.DiscoveryScreen
 import com.linkup.app.ui.connect.GlobalSearchOverlay
+import com.linkup.app.ui.connect.GroupCreatorScreen
 import com.linkup.app.ui.connect.NotesScreen
+import com.linkup.app.ui.connect.UserInfoScreen
 import com.linkup.app.ui.exams.ExamPavilionScreen
 import com.linkup.app.ui.flashcards.FlashcardPavilionScreen
 import com.linkup.app.ui.math.MathVisualizerScreen
@@ -209,7 +212,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                             }
                                         } else {
-                                            Toast.makeText(context, "Opening ${chat.title ?: chat.otherUserName ?: "Chat"} — Chat Room arrives in Connect Step 2!", Toast.LENGTH_SHORT).show()
+                                            vm.openChat(chat)
                                         }
                                     },
                                     onJoinSquad = { squadId ->
@@ -217,6 +220,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                         }
                                     },
+                                    onCreateGroup = vm::openGroupCreator,
                                     onCancelForward = vm::cancelForward,
                                     onLoadSquadsTab = vm::loadSuggestedSquads,
                                     onLoadClassTab = vm::loadCampusClasses
@@ -232,50 +236,6 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                         }
                     }
                 }
-            }
-
-            // Connect Step 1 Overlays (Notes, Discovery, Global Search)
-            if (state.isNotesOpen && state.session != null) {
-                NotesScreen(
-                    currentUserId = state.session!!.user.id,
-                    supabase = vm.supabase,
-                    storage = vm.storage,
-                    realtime = vm.realtime,
-                    t = t,
-                    onDraftChanged = vm::bumpDraftTick,
-                    onOpenBookAtPage = { book, page -> vm.openBook(book, page) },
-                    onForwardNote = vm::startForward,
-                    onClose = vm::closeNotes
-                )
-            }
-
-            if (state.isDiscoveryOpen && state.session != null) {
-                DiscoveryScreen(
-                    currentUserId = state.session!!.user.id,
-                    supabase = vm.supabase,
-                    t = t,
-                    onStartChat = { peer ->
-                        vm.closeDiscovery()
-                        Toast.makeText(context, "DM with ${peer.fullName ?: peer.username} arrives in Connect Step 2!", Toast.LENGTH_SHORT).show()
-                    },
-                    onOpenSearch = vm::openGlobalSearch,
-                    onClose = vm::closeDiscovery
-                )
-            }
-
-            if (state.isGlobalSearchOpen && state.session != null) {
-                GlobalSearchOverlay(
-                    currentUserId = state.session!!.user.id,
-                    supabase = vm.supabase,
-                    t = t,
-                    onSelectUser = { userItem ->
-                        Toast.makeText(context, "DM with ${userItem.title} arrives in Connect Step 2!", Toast.LENGTH_SHORT).show()
-                    },
-                    onSelectGroup = { groupItem ->
-                        Toast.makeText(context, "Opening ${groupItem.title} arrives in Connect Step 2!", Toast.LENGTH_SHORT).show()
-                    },
-                    onClose = vm::closeGlobalSearch
-                )
             }
 
             // Fullscreen Native Math Step Visualizer Overlay
@@ -310,7 +270,116 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                 )
             }
 
-            // Fullscreen Native Book Reader Overlay
+            // Connect Step 1 & 2 Overlays (ChatRoom, Notes, Discovery, Global Search, GroupCreator, UserInfo)
+            if (state.activeChat != null && state.userProfile != null) {
+                ChatRoomScreen(
+                    target = state.activeChat!!,
+                    currentUser = state.userProfile!!,
+                    onlineUsers = state.onlineUsers,
+                    presenceSynced = state.presenceSynced,
+                    supabase = vm.supabase,
+                    storage = vm.storage,
+                    realtime = vm.realtime,
+                    t = t,
+                    onDraftChanged = vm::bumpDraftTick,
+                    onOpenUser = vm::openUserInfo,
+                    onOpenBook = { book, page -> vm.openBook(book, page) },
+                    onForward = { payload ->
+                        vm.closeChat()
+                        vm.startForward(payload)
+                    },
+                    onJoinedGroup = {
+                        vm.refreshConversations()
+                        vm.loadSuggestedSquads()
+                        vm.loadCampusClasses()
+                    },
+                    onProfileClassUpdated = vm::updateLocalClassId,
+                    onClose = vm::closeChat
+                )
+            }
+
+            if (state.isNotesOpen && state.session != null) {
+                NotesScreen(
+                    currentUserId = state.session!!.user.id,
+                    supabase = vm.supabase,
+                    storage = vm.storage,
+                    realtime = vm.realtime,
+                    t = t,
+                    onDraftChanged = vm::bumpDraftTick,
+                    onOpenBookAtPage = { book, page -> vm.openBook(book, page) },
+                    onForwardNote = vm::startForward,
+                    onClose = vm::closeNotes
+                )
+            }
+
+            if (state.isDiscoveryOpen && state.session != null) {
+                DiscoveryScreen(
+                    currentUserId = state.session!!.user.id,
+                    supabase = vm.supabase,
+                    t = t,
+                    onStartChat = { peer ->
+                        vm.openDmWithPeer(
+                            userId = peer.id,
+                            name = peer.fullName ?: peer.username ?: "Classmate",
+                            avatar = peer.avatarUrl
+                        )
+                    },
+                    onOpenSearch = vm::openGlobalSearch,
+                    onClose = vm::closeDiscovery
+                )
+            }
+
+            if (state.isGlobalSearchOpen && state.session != null) {
+                GlobalSearchOverlay(
+                    currentUserId = state.session!!.user.id,
+                    supabase = vm.supabase,
+                    t = t,
+                    onSelectUser = { userItem ->
+                        vm.openDmWithPeer(
+                            userId = userItem.id,
+                            name = userItem.title,
+                            avatar = userItem.avatarUrl
+                        )
+                    },
+                    onSelectGroup = { groupItem ->
+                        if (state.forwardTarget != null) {
+                            Toast.makeText(context, t("sq_join_before_forward", "You must join this group first to forward messages."), Toast.LENGTH_SHORT).show()
+                        } else {
+                            vm.openGroupFromSearch(groupItem)
+                        }
+                    },
+                    onClose = vm::closeGlobalSearch
+                )
+            }
+
+            if (state.groupCreatorMode != null && state.session != null) {
+                GroupCreatorScreen(
+                    currentUserId = state.session!!.user.id,
+                    initialMode = state.groupCreatorMode,
+                    supabase = vm.supabase,
+                    t = t,
+                    onCreated = vm::onGroupCreated,
+                    onClose = vm::closeGroupCreator
+                )
+            }
+
+            if (state.viewingUserId != null && state.session != null) {
+                UserInfoScreen(
+                    userId = state.viewingUserId!!,
+                    currentUserId = state.session!!.user.id,
+                    supabase = vm.supabase,
+                    t = t,
+                    onProfileUpdated = vm::refreshMyProfile,
+                    onOpenFullSettings = {
+                        vm.closeUserInfo()
+                        vm.closeChat()
+                        vm.setTab(AppTab.PROFILE)
+                    },
+                    onClose = vm::closeUserInfo
+                )
+            }
+
+            // Fullscreen Native Book Reader Overlay (highest Z-order so Read-in-Book from chats opens cleanly on top)
             state.activeBook?.let { openedBook ->
                 BookReaderScreen(
                     book = openedBook,
@@ -320,6 +389,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                     t = t,
                     onProgressDwell = vm::syncBookDwell,
                     onPageUpdated = vm::updateLastReadPage,
+                    onShareToConnect = vm::shareBookQuoteToConnect,
                     onClose = vm::closeBook
                 )
             }
