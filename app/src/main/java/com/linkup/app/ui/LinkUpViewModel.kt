@@ -54,7 +54,9 @@ data class LinkUpUiState(
     val isBooksLoading: Boolean = true,
     val activeBook: BookItem? = null,
     val activeBookInitialPage: Int = 1,
-    val isExamPavilionOpen: Boolean = false
+    val isExamPavilionOpen: Boolean = false,
+    val isFlashcardsOpen: Boolean = false,
+    val isMathVisualizerOpen: Boolean = false
 )
 
 class LinkUpViewModel(application: Application) : AndroidViewModel(application) {
@@ -370,6 +372,30 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     fun closeExamPavilion() {
         telemetry.switchFeature(_uiState.value.activeTab.id)
         _uiState.update { it.copy(isExamPavilionOpen = false) }
+    }
+
+    fun openFlashcards() {
+        telemetry.switchFeature("flashcards")
+        telemetry.logInteraction()
+        _uiState.update { it.copy(isFlashcardsOpen = true) }
+    }
+
+    fun closeFlashcards() {
+        telemetry.switchFeature(_uiState.value.activeTab.id)
+        _uiState.update { it.copy(isFlashcardsOpen = false) }
+        viewModelScope.launch {
+            val mistakes = supabase.fetchMistakeVaultCount()
+            _uiState.update { it.copy(mistakeCount = mistakes) }
+        }
+    }
+
+    fun openMathVisualizer() {
+        telemetry.logInteraction()
+        _uiState.update { it.copy(isMathVisualizerOpen = true) }
+    }
+
+    fun closeMathVisualizer() {
+        _uiState.update { it.copy(isMathVisualizerOpen = false) }
     }
 
     fun updateLastReadPage(book: BookItem, page: Int) {
