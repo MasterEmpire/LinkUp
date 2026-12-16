@@ -71,7 +71,90 @@ data class ConversationSummary(
     @SerialName("conversation_id") val conversationId: String,
     val type: String = "dm",
     val title: String? = null,
-    @SerialName("unread_count") val unreadCount: Int = 0
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("other_user_id") val otherUserId: String? = null,
+    @SerialName("other_user_name") val otherUserName: String? = null,
+    @SerialName("other_user_avatar") val otherUserAvatar: String? = null,
+    @SerialName("last_message_at") val lastMessageAt: String? = null,
+    @SerialName("last_message_text") val lastMessageText: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("unread_count") val unreadCount: Int = 0,
+    val metadata: kotlinx.serialization.json.JsonObject? = null
+)
+
+@Serializable
+data class SuggestedSquadItem(
+    @SerialName("conversation_id") val conversationId: String,
+    val title: String = "",
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("member_count") val memberCount: Int = 0,
+    @SerialName("owner_name") val ownerName: String? = null,
+    @SerialName("relevance_score") val relevanceScore: Int = 0,
+    @SerialName("is_member") val isMember: Boolean = false,
+    val metadata: kotlinx.serialization.json.JsonObject? = null
+)
+
+@Serializable
+data class DiscoveryPeerItem(
+    val id: String,
+    @SerialName("full_name") val fullName: String? = null,
+    val username: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    val tier: Int = 3
+)
+
+@Serializable
+data class GlobalSearchItem(
+    val id: String,
+    val type: String = "user",
+    val title: String = "",
+    val subtitle: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("is_member") val isMember: Boolean = false,
+    val metadata: kotlinx.serialization.json.JsonObject? = null
+)
+
+@Serializable
+data class NoteAttachment(
+    val name: String? = null,
+    val url: String? = null,
+    val path: String? = null,
+    val type: String? = null,
+    val size: Long = 0L,
+    @SerialName("book_id") val bookId: String? = null,
+    @SerialName("book_title") val bookTitle: String? = null,
+    @SerialName("course_code") val courseCode: String? = null,
+    @SerialName("page_number") val pageNumber: Int = 1,
+    val text: String? = null
+)
+
+@Serializable
+data class NoteForwardMeta(
+    @SerialName("original_sender_id") val originalSenderId: String? = null,
+    @SerialName("original_sender_name") val originalSenderName: String? = null,
+    @SerialName("original_sender_avatar") val originalSenderAvatar: String? = null,
+    @SerialName("original_conversation_id") val originalConversationId: String? = null,
+    @SerialName("original_conversation_title") val originalConversationTitle: String? = null
+)
+
+@Serializable
+data class ChatMessageItem(
+    val id: String = "",
+    @SerialName("conversation_id") val conversationId: String = "",
+    @SerialName("sender_id") val senderId: String? = null,
+    val text: String? = null,
+    val attachments: List<NoteAttachment> = emptyList(),
+    @SerialName("forward_meta") val forwardMeta: NoteForwardMeta? = null,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+data class ForwardPayload(
+    val text: String? = null,
+    val attachments: List<NoteAttachment> = emptyList(),
+    val forwardMeta: NoteForwardMeta? = null,
+    val sourceTitle: String = "My Notes",
+    val isQuote: Boolean = false,
+    val quoteAttachment: NoteAttachment? = null
 )
 
 @Serializable
