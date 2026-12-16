@@ -15,28 +15,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import com.linkup.app.ui.components.SleekPrimaryButton
+import com.linkup.app.ui.components.SleekSecondaryButton
+import com.linkup.app.ui.components.bounceClick
+import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.theme.LinkUpIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,30 +96,48 @@ fun ExamQuestionCard(
                 fontWeight = FontWeight.Bold
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onReport, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Rounded.Warning, contentDescription = "Report", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                }
-                IconButton(
-                    onClick = onToggleHint,
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(if (hintState?.open == true) Color(0xFFB1D34B) else Color.Transparent)
+                        .background(colors.surfaceElevated)
+                        .border(1.dp, colors.border, CircleShape)
+                        .bounceClick(onClick = onReport),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(LinkUpIcons.AlertTriangle, contentDescription = "Report", tint = colors.textSecondary, modifier = Modifier.size(15.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(if (hintState?.open == true) Color(0xFFB1D34B) else colors.surfaceElevated)
+                        .border(1.dp, if (hintState?.open == true) Color(0xFFB1D34B) else colors.border, CircleShape)
+                        .bounceClick(onClick = onToggleHint),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                        imageVector = LinkUpIcons.BookOpen,
                         contentDescription = "Hint",
                         tint = if (hintState?.open == true) Color.Black else Color(0xFFB1D34B),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
-                IconButton(onClick = onToggleFlag, modifier = Modifier.size(32.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(if (isFlagged) colors.warning.copy(alpha = 0.16f) else colors.surfaceElevated)
+                        .border(1.dp, if (isFlagged) colors.warning.copy(alpha = 0.45f) else colors.border, CircleShape)
+                        .bounceClick(onClick = onToggleFlag),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
-                        imageVector = if (isFlagged) Icons.Rounded.Flag else Icons.Outlined.Flag,
+                        imageVector = LinkUpIcons.Flag,
                         contentDescription = "Flag",
                         tint = if (isFlagged) colors.warning else colors.textSecondary,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
@@ -180,10 +187,10 @@ fun ExamQuestionCard(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
-                                imageVector = if (boolVal) Icons.Rounded.Check else Icons.Rounded.Close,
+                                imageVector = if (boolVal) LinkUpIcons.Check else LinkUpIcons.X,
                                 contentDescription = null,
                                 tint = if (isEvaluated || isSelected) borderColor else colors.textSecondary,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
@@ -436,47 +443,31 @@ fun ExamQuestionCard(
         }
 
         if (gradingMode == "on_the_go" && !isEvaluated && (qType == "fill_in_the_blank" || qType == "workout" || qType == "short_answer")) {
-            OutlinedButton(
-                onClick = onEvaluate,
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(t("exam_check_answer", "Check Answer"), color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
-            }
+            SleekSecondaryButton(
+                text = t("exam_check_answer", "Check Answer"),
+                leadingIcon = LinkUpIcons.CheckCircle,
+                onClick = onEvaluate
+            )
         }
 
         // Expandable Miron Explanation
         if (isEvaluated && !q.explanation.isNullOrBlank()) {
-            OutlinedButton(
+            SleekSecondaryButton(
+                text = if (isExplanationOpen) t("exam_hide_explain", "Hide Explanation") else t("exam_view_miron_explain", "View Miron Explanation"),
+                leadingIcon = if (isExplanationOpen) LinkUpIcons.ChevronUp else LinkUpIcons.BookOpen,
+                contentColor = colors.accentTeal,
                 onClick = { isExplanationOpen = !isExplanationOpen },
-                shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = if (isExplanationOpen) Icons.Rounded.ExpandLess else Icons.AutoMirrored.Rounded.MenuBook,
-                    contentDescription = null,
-                    tint = colors.accentTeal,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (isExplanationOpen) t("exam_hide_explain", "Hide Explanation") else t("exam_view_miron_explain", "View Miron Explanation"),
-                    color = colors.accentTeal,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+            )
             if (isExplanationOpen) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.accentTeal.copy(alpha = 0.08f))
-                        .border(1.dp, colors.accentTeal.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .sleekCard(shape = RoundedCornerShape(14.dp), containerColor = colors.accentTeal.copy(alpha = 0.08f), accentGlow = colors.accentTeal)
                         .padding(14.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(14.dp))
+                        Icon(LinkUpIcons.Sparkles, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = t("reader_miron_synthesis", "Miron Synthesis").uppercase(),
@@ -550,21 +541,18 @@ fun ExamQuestionCard(
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                     ) {
-                        OutlinedButton(onClick = onToggleHint, shape = RoundedCornerShape(8.dp)) {
-                            Text(t("common_close", "Close"), color = colors.textSecondary)
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Button(
-                            onClick = { onShowInBook(hint) },
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color(0xFF0C0C0C)),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(t("exam_show_in_book", "Show in Book"), fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(4.dp))
-                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(14.dp))
-                        }
+                        SleekSecondaryButton(
+                            text = t("common_close", "Close"),
+                            contentColor = colors.textSecondary,
+                            onClick = onToggleHint
+                        )
+                        SleekPrimaryButton(
+                            text = t("exam_show_in_book", "Show in Book"),
+                            leadingIcon = LinkUpIcons.ArrowRight,
+                            onClick = { onShowInBook(hint) }
+                        )
                     }
                 }
 
