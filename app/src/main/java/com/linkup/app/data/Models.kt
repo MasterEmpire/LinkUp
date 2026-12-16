@@ -135,8 +135,34 @@ data class LastReadBook(
 )
 
 @Serializable
+data class CourseDeckSummary(
+    @SerialName("course_code") val courseCode: String = "",
+    val title: String = "",
+    @SerialName("total_cards") val totalCards: Int = 0,
+    @SerialName("due_cards") val dueCards: Int = 0
+)
+
+@Serializable
 data class FlashcardDeckStats(
-    @SerialName("mistakes_due") val mistakesDue: Int = 0
+    @SerialName("mistakes_due") val mistakesDue: Int = 0,
+    @SerialName("course_decks") val courseDecks: List<CourseDeckSummary> = emptyList()
+)
+
+@Serializable
+data class FlashcardChapterItem(
+    val title: String = "",
+    @SerialName("is_pro_gated") val isProGated: Boolean = false
+)
+
+@Serializable
+data class SrsFlashcard(
+    val id: String = "",
+    val front: String = "",
+    val back: String = "",
+    val ref: String? = null,
+    @SerialName("chapter_title") val chapterTitle: String? = null,
+    @SerialName("is_mistake") val isMistake: Boolean = false,
+    @SerialName("due_status") val dueStatus: String? = null
 )
 @Serializable
 data class BookPage(
