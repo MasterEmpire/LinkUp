@@ -18,9 +18,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -200,7 +200,7 @@ fun ProfileShellScreen(
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().height(50.dp)
         ) {
-            Icon(Icons.Rounded.Logout, contentDescription = null)
+            Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text(t("logout", "Log Out"), fontWeight = FontWeight.Bold)
         }
