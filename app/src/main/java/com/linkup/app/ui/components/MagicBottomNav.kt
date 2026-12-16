@@ -28,8 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
@@ -68,7 +68,7 @@ fun MagicBottomNav(
         listOf(
             NavTabItem(AppTab.HOME, t("nav_home", "Home"), Icons.Rounded.Home),
             NavTabItem(AppTab.DISCOVER, t("nav_discover", "Discover"), Icons.Rounded.Explore),
-            NavTabItem(AppTab.STUDY, t("nav_study", "Study"), Icons.Rounded.MenuBook),
+            NavTabItem(AppTab.STUDY, t("nav_study", "Study"), Icons.AutoMirrored.Rounded.MenuBook),
             NavTabItem(AppTab.CONNECT, t("nav_connect", "Connect"), Icons.Rounded.Group),
             NavTabItem(AppTab.PROFILE, t("nav_profile", "Profile"), Icons.Rounded.Person)
         )
