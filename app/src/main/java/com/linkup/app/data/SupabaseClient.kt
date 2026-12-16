@@ -9,6 +9,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 class SupabaseClient(private val storage: SessionStorage) {
@@ -433,6 +434,60 @@ class SupabaseClient(private val storage: SessionStorage) {
             "submit_question_attempts_batch",
             JSONObject().put("p_attempts", attempts)
         ).map { Unit }
+    suspend fun fetchFullFlashcardStats(): Result<FlashcardDeckStats> =
+        rpcRaw("get_flashcard_deck_stats").mapCatching { body ->
+            json.decodeFromString<FlashcardDeckStats>(body)
+        }
+
+    suspend fun fetchTableCount(tableWithFilter: String): Result<Int> = withContext(Dispatchers.IO) {
+        executeAuthed { token ->
+            val req = baseHeaders(token)
+                .addHeader("Prefer", "count=exact")
+                .addHeader("Range", "0-0")
+                .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/$tableWithFilter")
+                .get()
+                .build()
+            http.newCall(req).execute().use { res ->
+                if (res.code == 401) throw UnauthorizedException()
+                if (!res.isSuccessful) throw IllegalStateException("Count failed (${res.code})")
+                val range = res.header("Content-Range") ?: return@use 0
+                range.substringAfter("/", "0").toIntOrNull() ?: 0
+            }
+        }
+    }
+
+    suspend fun fetchMistakeFlashcardsCount(): Result<Int> =
+        fetchTableCount("user_mistake_flashcards?select=id")
+
+    suspend fun fetchCourseFlashcardsCount(courseCode: String): Result<Int> {
+        val enc = URLEncoder.encode(courseCode, "UTF-8").replace("+", "%20")
+        return fetchTableCount("course_flashcards?select=id&course_code=eq.$enc")
+    }
+
+    suspend fun fetchCourseFlashcardChapters(courseCode: String): Result<List<FlashcardChapterItem>> =
+        rpcRaw("get_course_flashcard_chapters", JSONObject().put("p_course_code", courseCode))
+            .mapCatching { body ->
+                json.decodeFromString<List<FlashcardChapterItem>>(body)
+            }
+
+    suspend fun fetchSrsSessionQueue(
+        courseCode: String,
+        chapterTitle: String?,
+        limit: Int,
+        isVault: Boolean
+    ): Result<List<SrsFlashcard>> {
+        val params = JSONObject()
+            .put("p_course_code", courseCode)
+            .put("p_chapter_title", chapterTitle ?: JSONObject.NULL)
+            .put("p_limit", limit)
+            .put("p_is_vault", isVault)
+        return rpcRaw("get_srs_session_queue", params).mapCatching { body ->
+            json.decodeFromString<List<SrsFlashcard>>(body)
+        }
+    }
+
+    suspend fun recordFlashcardReviewsBatch(reviews: JSONArray): Result<Unit> =
+        rpcRaw("record_flashcard_reviews_batch", JSONObject().put("p_reviews", reviews)).map { Unit }
 
     private suspend fun <T> executeAuthed(block: (token: String) -> T): Result<T> {
         val session = getValidSession()
