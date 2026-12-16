@@ -110,6 +110,7 @@ fun ConnectScreen(
     onOpenSearch: () -> Unit,
     onOpenChat: (ConversationSummary) -> Unit,
     onJoinSquad: (String) -> Unit,
+    onCreateGroup: (String) -> Unit,
     onCancelForward: () -> Unit,
     onLoadSquadsTab: () -> Unit,
     onLoadClassTab: () -> Unit
@@ -298,7 +299,7 @@ fun ConnectScreen(
                         state = state,
                         storage = storage,
                         t = t,
-                        onCreateNew = { Toast.makeText(context, "Group Creator arrives in Connect Step 2!", Toast.LENGTH_SHORT).show() },
+                        onCreateNew = { onCreateGroup("academic") },
                         onChatClick = onOpenChat,
                         onJoinSquad = onJoinSquad
                     )
@@ -309,7 +310,7 @@ fun ConnectScreen(
                         state = state,
                         storage = storage,
                         t = t,
-                        onCreateNew = { Toast.makeText(context, "Class Creator arrives in Connect Step 2!", Toast.LENGTH_SHORT).show() },
+                        onCreateNew = { onCreateGroup("class") },
                         onChatClick = onOpenChat,
                         onJoinSquad = onJoinSquad
                     )
