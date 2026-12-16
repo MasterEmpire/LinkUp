@@ -19,20 +19,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PanTool
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import com.linkup.app.ui.components.SleekPrimaryButton
+import com.linkup.app.ui.components.SleekSecondaryButton
+import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.theme.LinkUpIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -287,18 +280,19 @@ fun VisualNotebookViewer(
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(18.dp))
-                    Button(
-                        onClick = { retryTick++ },
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.liveRed, contentColor = Color.White)
-                    ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("እንደገና ሞክር")
-                    }
+                    SleekPrimaryButton(
+                        text = "እንደገና ሞክር",
+                        leadingIcon = LinkUpIcons.RotateCw,
+                        containerColor = colors.liveRed,
+                        contentColor = Color.White,
+                        onClick = { retryTick++ }
+                    )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onBackToBook) {
-                        Text("ወደ መጽሐፉ ተመለስ", color = colors.textSecondary)
-                    }
+                    SleekSecondaryButton(
+                        text = "ወደ መጽሐፉ ተመለስ",
+                        contentColor = colors.textSecondary,
+                        onClick = onBackToBook
+                    )
                 }
             }
 
@@ -314,9 +308,7 @@ fun VisualNotebookViewer(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(colors.surface)
-                            .border(1.dp, colors.border, RoundedCornerShape(22.dp))
+                            .sleekCard(shape = RoundedCornerShape(24.dp), containerColor = colors.surfaceElevated, accentGlow = Color(0xFFF1C40F))
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -347,7 +339,7 @@ fun VisualNotebookViewer(
                                 .border(1.5.dp, Color(0x66F1C40F), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = Color(0xFFF1C40F), modifier = Modifier.size(28.dp))
+                            Icon(LinkUpIcons.Flame, contentDescription = null, tint = Color(0xFFF1C40F), modifier = Modifier.size(26.dp))
                         }
                         Spacer(Modifier.height(14.dp))
                         Text(
@@ -372,7 +364,7 @@ fun VisualNotebookViewer(
                                 .padding(horizontal = 14.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.People, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(16.dp))
+                            Icon(LinkUpIcons.Users, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "$totalDisplay ተማሪዎች ይዘጋጅ ብለዋል",
@@ -382,10 +374,14 @@ fun VisualNotebookViewer(
                             )
                         }
                         Spacer(Modifier.height(16.dp))
-                        Button(
+                        SleekPrimaryButton(
+                            text = if (hasVoted) "ተመርጧል (ተመዝግቧል)" else "ይዘጋጅ (+1)",
                             enabled = !hasVoted && !isVoting && !courseCode.isNullOrBlank(),
+                            leadingIcon = if (hasVoted) LinkUpIcons.CheckCircle else LinkUpIcons.Hand,
+                            containerColor = if (hasVoted) colors.accentTeal.copy(alpha = 0.16f) else colors.accentTeal,
+                            contentColor = if (hasVoted) colors.accentTeal else Color(0xFF06090B),
                             onClick = {
-                                if (courseCode.isNullOrBlank()) return@Button
+                                if (courseCode.isNullOrBlank()) return@SleekPrimaryButton
                                 isVoting = true
                                 hasVoted = true
                                 requestCount += 1
@@ -399,30 +395,16 @@ fun VisualNotebookViewer(
                                     isVoting = false
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (hasVoted) colors.accentTeal.copy(alpha = 0.16f) else colors.accentTeal,
-                                contentColor = if (hasVoted) colors.accentTeal else Color(0xFF0C0C0C)
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (hasVoted) Icons.Rounded.CheckCircle else Icons.Rounded.PanTool,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = if (hasVoted) "ተመርጧል (ተመዝግቧል)" else "ይዘጋጅ (+1)",
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         Spacer(Modifier.height(10.dp))
-                        OutlinedButton(onClick = onBackToBook) {
-                            Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("ወደ መጽሐፉ ተመለስ", color = colors.textSecondary)
-                        }
+                        SleekSecondaryButton(
+                            text = "ወደ መጽሐፉ ተመለስ",
+                            leadingIcon = LinkUpIcons.BookOpen,
+                            contentColor = colors.textSecondary,
+                            onClick = onBackToBook,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
