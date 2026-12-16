@@ -99,4 +99,10 @@ object DateUtils {
                 word.replaceFirstChar { ch -> ch.uppercase() }
             }
     }
+    fun formatMessageTime(iso: String?): String {
+        val millis = parseIsoMillis(iso) ?: return ""
+        val fmt = SimpleDateFormat("h:mm a", Locale.ENGLISH)
+        fmt.timeZone = TimeZone.getDefault()
+        return fmt.format(Date(millis))
+    }
 }
