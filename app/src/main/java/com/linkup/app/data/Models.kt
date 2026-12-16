@@ -115,6 +115,25 @@ data class GlobalSearchItem(
 )
 
 @Serializable
+data class PollData(
+    val question: String = "",
+    val description: String? = null,
+    val options: List<String> = emptyList(),
+    @SerialName("quiz_mode") val quizMode: Boolean = false,
+    @SerialName("correct_option_index") val correctOptionIndex: Int? = null,
+    @SerialName("multiple_answers") val multipleAnswers: Boolean = false,
+    @SerialName("allow_revote") val allowRevote: Boolean = true,
+    val deadline: String? = null,
+    @SerialName("is_stopped") val isStopped: Boolean = false
+)
+
+@Serializable
+data class PollVoteItem(
+    @SerialName("user_id") val userId: String = "",
+    @SerialName("option_index") val optionIndex: Int = 0
+)
+
+@Serializable
 data class NoteAttachment(
     val name: String? = null,
     val url: String? = null,
@@ -125,7 +144,8 @@ data class NoteAttachment(
     @SerialName("book_title") val bookTitle: String? = null,
     @SerialName("course_code") val courseCode: String? = null,
     @SerialName("page_number") val pageNumber: Int = 1,
-    val text: String? = null
+    val text: String? = null,
+    @SerialName("poll_data") val pollData: PollData? = null
 )
 
 @Serializable
@@ -143,9 +163,62 @@ data class ChatMessageItem(
     @SerialName("conversation_id") val conversationId: String = "",
     @SerialName("sender_id") val senderId: String? = null,
     val text: String? = null,
+    @SerialName("reply_to_id") val replyToId: String? = null,
+    @SerialName("is_edited") val isEdited: Boolean = false,
     val attachments: List<NoteAttachment> = emptyList(),
     @SerialName("forward_meta") val forwardMeta: NoteForwardMeta? = null,
-    @SerialName("created_at") val createdAt: String? = null
+    @SerialName("created_at") val createdAt: String? = null,
+    val status: String = "sent"
+)
+
+@Serializable
+data class PublicProfileInfo(
+    val id: String = "",
+    @SerialName("full_name") val fullName: String? = null,
+    val username: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    val department: String? = null,
+    val level: String? = null,
+    val bio: String? = null,
+    @SerialName("is_pro") val isPro: Boolean = false
+)
+
+@Serializable
+data class ConversationMemberRaw(
+    @SerialName("user_id") val userId: String = "",
+    val role: String? = "member",
+    @SerialName("muted_until") val mutedUntil: String? = null
+)
+
+@Serializable
+data class GroupConversationRow(
+    val id: String = "",
+    val title: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    val metadata: kotlinx.serialization.json.JsonObject? = null
+)
+
+data class ChatMemberUi(
+    val userId: String,
+    val role: String?,
+    val isCurrentMember: Boolean,
+    val name: String,
+    val avatar: String,
+    val isPro: Boolean = false,
+    val mutedUntil: String? = null
+)
+
+data class ActiveChatTarget(
+    val key: String,
+    val conversationId: String? = null,
+    val type: String = "dm",
+    val title: String = "",
+    val avatarUrl: String? = null,
+    val otherUserId: String? = null,
+    val otherUserLastSeen: String? = null,
+    val metadata: kotlinx.serialization.json.JsonObject? = null,
+    val isPreview: Boolean = false,
+    val targetMessageId: String? = null
 )
 
 data class ForwardPayload(
