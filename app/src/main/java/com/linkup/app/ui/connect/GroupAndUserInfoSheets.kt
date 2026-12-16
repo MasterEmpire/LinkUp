@@ -32,23 +32,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,12 +42,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextAlign
+import com.linkup.app.ui.components.SleekModalDialog
+import com.linkup.app.ui.components.SleekPrimaryButton
+import com.linkup.app.ui.components.SleekSecondaryButton
+import com.linkup.app.ui.components.SleekTextField
+import com.linkup.app.ui.components.bounceClick
+import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.theme.LinkUpIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -168,7 +158,7 @@ fun UserInfoScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onClose, enabled = !saving) {
-                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary)
+                Icon(LinkUpIcons.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
             }
             Text(
                 text = if (isMe) t("nav_profile", "Profile") else "User Info",
@@ -216,7 +206,7 @@ fun UserInfoScreen(
                                 .background(colors.accentTeal),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "Edit", tint = Color.Black, modifier = Modifier.size(16.dp))
+                            Icon(LinkUpIcons.Edit3, contentDescription = "Edit", tint = Color.Black, modifier = Modifier.size(15.dp))
                         }
                     }
                 }
@@ -307,7 +297,7 @@ fun UserInfoScreen(
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.School, contentDescription = null, tint = colors.accentTeal)
+                        Icon(LinkUpIcons.GraduationCap, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(t("user_info_academic_program", "Academic Program"), color = colors.textSecondary, fontSize = 11.sp)
@@ -317,11 +307,12 @@ fun UserInfoScreen(
                 }
 
                 if (isMe) {
-                    OutlinedButton(onClick = onOpenFullSettings, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(t("user_info_full_settings", "Full Account & Registry Settings"), color = colors.textPrimary)
-                    }
+                    SleekSecondaryButton(
+                        text = t("user_info_full_settings", "Full Account & Registry Settings"),
+                        leadingIcon = LinkUpIcons.Sliders,
+                        onClick = onOpenFullSettings,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -427,35 +418,35 @@ fun GroupInfoScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary)
+                    Icon(LinkUpIcons.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
                 }
                 Row {
                     if (myRole == "owner") {
                         IconButton(onClick = { showAdminModal = true }) {
-                            Icon(Icons.Rounded.Key, contentDescription = "Admin Controls", tint = colors.accentTeal)
+                            Icon(LinkUpIcons.Key, contentDescription = "Admin Controls", tint = colors.accentTeal, modifier = Modifier.size(18.dp))
                         }
                     }
                     Box {
                         IconButton(onClick = { showOverflowMenu = true }) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "More", tint = colors.textPrimary)
+                            Icon(LinkUpIcons.MoreVertical, contentDescription = "More", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
                         }
                         DropdownMenu(
                             expanded = showOverflowMenu,
                             onDismissRequest = { showOverflowMenu = false },
-                            modifier = Modifier.background(colors.surface)
+                            modifier = Modifier.background(colors.surfaceElevated)
                         ) {
                             val canAdd = myRole == "owner" || myRole == "admin" || metadata?.get("members_can_add")?.jsonPrimitive?.booleanOrNull != false
                             if (canAdd) {
                                 DropdownMenuItem(
                                     text = { Text(t("invite_friends", "Add Members"), color = colors.textPrimary) },
-                                    leadingIcon = { Icon(Icons.Rounded.PersonAdd, contentDescription = null, tint = colors.accentTeal) },
+                                    leadingIcon = { Icon(LinkUpIcons.UserPlus, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(17.dp)) },
                                     onClick = { showOverflowMenu = false; showAddMemberOverlay = true }
                                 )
                             }
                             if (myRole != "owner") {
                                 DropdownMenuItem(
                                     text = { Text(t("leave_group", "Leave Group"), color = colors.liveRed) },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = colors.liveRed) },
+                                    leadingIcon = { Icon(LinkUpIcons.LogOut, contentDescription = null, tint = colors.liveRed, modifier = Modifier.size(17.dp)) },
                                     onClick = { showOverflowMenu = false; showLeaveConfirm = true }
                                 )
                             }
@@ -495,7 +486,7 @@ fun GroupInfoScreen(
                                 if (!avatarUrl.isNullOrBlank()) {
                                     AsyncImage(model = avatarUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 } else {
-                                    Icon(Icons.Rounded.School, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(38.dp))
+                                    Icon(LinkUpIcons.GraduationCap, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(36.dp))
                                 }
                             }
                             if (myRole == "owner") {
@@ -507,7 +498,7 @@ fun GroupInfoScreen(
                                         .background(colors.accentTeal),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = null, tint = Color.Black, modifier = Modifier.size(14.dp))
+                                    Icon(LinkUpIcons.Edit3, contentDescription = null, tint = Color.Black, modifier = Modifier.size(14.dp))
                                 }
                             }
                         }
@@ -564,7 +555,7 @@ fun GroupInfoScreen(
                                     },
                                     modifier = Modifier.size(28.dp)
                                 ) {
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = colors.accentTeal, modifier = Modifier.size(16.dp))
+                                    Icon(LinkUpIcons.Copy, contentDescription = "Copy", tint = colors.accentTeal, modifier = Modifier.size(15.dp))
                                 }
                             }
                         } else if (!isPublic && myRole == "owner") {
@@ -588,7 +579,7 @@ fun GroupInfoScreen(
                                         },
                                         modifier = Modifier.size(28.dp)
                                     ) {
-                                        Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = colors.accentTeal, modifier = Modifier.size(16.dp))
+                                        Icon(LinkUpIcons.Copy, contentDescription = "Copy", tint = colors.accentTeal, modifier = Modifier.size(15.dp))
                                     }
                                     IconButton(
                                         onClick = {
@@ -600,11 +591,14 @@ fun GroupInfoScreen(
                                         },
                                         modifier = Modifier.size(28.dp)
                                     ) {
-                                        Icon(Icons.Rounded.Delete, contentDescription = "Revoke", tint = colors.liveRed, modifier = Modifier.size(16.dp))
+                                        Icon(LinkUpIcons.Trash2, contentDescription = "Revoke", tint = colors.liveRed, modifier = Modifier.size(15.dp))
                                     }
                                 }
                             } else {
-                                OutlinedButton(
+                                SleekSecondaryButton(
+                                    text = t("secret_invite_link", "Create Secret Invite Link"),
+                                    leadingIcon = LinkUpIcons.Link2,
+                                    contentColor = colors.accentTeal,
                                     onClick = {
                                         scope.launch {
                                             supabase.createPrivateInviteLink(conversationId).onSuccess {
@@ -612,11 +606,7 @@ fun GroupInfoScreen(
                                             }
                                         }
                                     }
-                                ) {
-                                    Icon(Icons.Rounded.Link, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(t("secret_invite_link", "Create Secret Invite Link"), color = colors.accentTeal)
-                                }
+                                )
                             }
                         }
 
@@ -700,7 +690,7 @@ fun GroupInfoScreen(
                                 if (myRole == "owner" && m.userId != currentUser.id) {
                                     Box {
                                         IconButton(onClick = { mMenu = true }) {
-                                            Icon(Icons.Rounded.MoreVert, contentDescription = "Manage", tint = colors.textSecondary)
+                                            Icon(LinkUpIcons.MoreVertical, contentDescription = "Manage", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                                         }
                                         DropdownMenu(expanded = mMenu, onDismissRequest = { mMenu = false }, modifier = Modifier.background(colors.surface)) {
                                             DropdownMenuItem(
@@ -800,7 +790,7 @@ fun GroupInfoScreen(
                                                 .padding(12.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(Icons.Rounded.Description, contentDescription = null, tint = colors.accentTeal)
+                                            Icon(LinkUpIcons.FileText, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(10.dp))
                                             Text(doc.name ?: "File", color = colors.textPrimary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
@@ -949,15 +939,14 @@ fun GroupInfoScreen(
                                 HorizontalDivider(color = colors.border)
 
                                 Text(t("gs_danger_zone", "Danger Zone"), color = colors.liveRed, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Button(
+                                SleekPrimaryButton(
+                                    text = t("gs_delete_group_btn", "Delete Group"),
+                                    containerColor = colors.liveRed.copy(alpha = 0.16f),
+                                    contentColor = colors.liveRed,
+                                    leadingIcon = LinkUpIcons.Trash2,
                                     onClick = { disbandConfirmText = ""; showDisbandDialog = true },
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.liveRed.copy(alpha = 0.16f), contentColor = colors.liveRed),
                                     modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(t("gs_delete_group_btn", "Delete Group"), fontWeight = FontWeight.Bold)
-                                }
+                                )
                             }
                         }
                     }
@@ -984,14 +973,14 @@ fun GroupInfoScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(colors.surface)
+                        .background(colors.surfaceElevated)
                         .border(0.5.dp, colors.border)
                         .statusBarsPadding()
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { showAddMemberOverlay = false }) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary)
+                        Icon(LinkUpIcons.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
                     }
                     Text(t("gm_add_member_title", "Add Member"), color = colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
@@ -1009,10 +998,9 @@ fun GroupInfoScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(colors.surface)
-                                    .clickable {
-                                        val targetId = c.otherUserId ?: return@clickable
+                                    .sleekCard(shape = RoundedCornerShape(16.dp), containerColor = colors.surfaceElevated)
+                                    .bounceClick {
+                                        val targetId = c.otherUserId ?: return@bounceClick
                                         scope.launch {
                                             supabase.invokeSocialCore(
                                                 JSONObject()
@@ -1047,7 +1035,7 @@ fun GroupInfoScreen(
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Text(c.otherUserName ?: "Contact", color = colors.textPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                Icon(Icons.Rounded.Add, contentDescription = "Add", tint = colors.accentTeal)
+                                Icon(LinkUpIcons.Plus, contentDescription = "Add", tint = colors.accentTeal, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -1074,11 +1062,13 @@ fun GroupInfoScreen(
             }
         }
 
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { showAdminModal = false },
-            containerColor = colors.surface,
-            title = { Text(t("admin_controls", "Admin Controls"), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
-            text = {
+            icon = LinkUpIcons.Key,
+            iconTint = colors.accentTeal,
+            eyebrow = "PERMISSIONS",
+            title = t("admin_controls", "Admin Controls"),
+            body = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     AdminToggleRow(t("admin_members_add", "Members can add members"), metadata?.get("members_can_add")?.jsonPrimitive?.booleanOrNull ?: true) {
                         toggleSetting("members_can_add", true)
@@ -1094,31 +1084,25 @@ fun GroupInfoScreen(
                     }
                 }
             },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = t("common_done", "Done"),
                     onClick = { showAdminModal = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color.Black),
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(t("common_done", "Done"), fontWeight = FontWeight.Bold)
-                }
+                )
             }
         )
     }
 
     // Link / Unlink Official Class Confirm
     showLinkConfirm?.let { mode ->
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { showLinkConfirm = null },
-            containerColor = colors.surface,
-            title = {
-                Text(
-                    text = if (mode == "unlink") t("confirm_unlink_title", "Unlink Class") else t("confirm_link_title", "Link Official Class"),
-                    color = colors.textPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
+            icon = LinkUpIcons.GraduationCap,
+            iconTint = if (mode == "unlink") colors.liveRed else colors.accentTeal,
+            eyebrow = "OFFICIAL CLASS",
+            title = if (mode == "unlink") t("confirm_unlink_title", "Unlink Class") else t("confirm_link_title", "Link Official Class"),
+            body = {
                 Text(
                     text = when (mode) {
                         "unlink" -> t("confirm_unlink_desc", "Unlink this class? Your dashboard will stop tracking deadlines from this group.")
@@ -1126,11 +1110,16 @@ fun GroupInfoScreen(
                         else -> t("confirm_link_desc", "Link {name} to your profile to sync deadlines and exam alerts?").replace("{name}", title)
                     },
                     color = colors.textSecondary,
-                    fontSize = 13.sp
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
+                    textAlign = TextAlign.Center
                 )
             },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = if (mode == "unlink") t("confirm_unlink_btn", "Unlink") else t("confirm_link_btn", "Link Class"),
+                    containerColor = if (mode == "unlink") colors.liveRed else colors.accentTeal,
+                    contentColor = if (mode == "unlink") Color.White else Color(0xFF06090B),
                     onClick = {
                         val nextId = if (mode == "unlink") null else conversationId
                         showLinkConfirm = null
@@ -1142,31 +1131,40 @@ fun GroupInfoScreen(
                                 }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (mode == "unlink") colors.liveRed else colors.accentTeal,
-                        contentColor = if (mode == "unlink") Color.White else Color.Black
-                    )
-                ) {
-                    Text(if (mode == "unlink") t("confirm_unlink_btn", "Unlink") else t("confirm_link_btn", "Link Class"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { showLinkConfirm = null }) {
-                    Text(t("common_cancel", "Cancel"), color = colors.textSecondary)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SleekSecondaryButton(
+                    text = t("common_cancel", "Cancel"),
+                    contentColor = colors.textSecondary,
+                    onClick = { showLinkConfirm = null },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
 
     // Leave Group Confirm
     if (showLeaveConfirm) {
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { showLeaveConfirm = false },
-            containerColor = colors.surface,
-            title = { Text(t("confirm_leave_title", "Leave Group"), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
-            text = { Text(t("confirm_leave_desc", "Are you sure you want to leave this group?"), color = colors.textSecondary, fontSize = 13.sp) },
-            confirmButton = {
-                Button(
+            icon = LinkUpIcons.LogOut,
+            iconTint = colors.liveRed,
+            eyebrow = "CONFIRM",
+            title = t("confirm_leave_title", "Leave Group"),
+            body = {
+                Text(
+                    text = t("confirm_leave_desc", "Are you sure you want to leave this group?"),
+                    color = colors.textSecondary,
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
+                    textAlign = TextAlign.Center
+                )
+            },
+            actions = {
+                SleekPrimaryButton(
+                    text = t("leave_group", "Leave Group"),
+                    containerColor = colors.liveRed,
+                    contentColor = Color.White,
                     onClick = {
                         showLeaveConfirm = false
                         scope.launch {
@@ -1176,34 +1174,40 @@ fun GroupInfoScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.liveRed, contentColor = Color.White)
-                ) {
-                    Text(t("leave_group", "Leave Group"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { showLeaveConfirm = false }) {
-                    Text(t("common_cancel", "Cancel"), color = colors.textSecondary)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SleekSecondaryButton(
+                    text = t("common_cancel", "Cancel"),
+                    contentColor = colors.textSecondary,
+                    onClick = { showLeaveConfirm = false },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
 
     // Kick Confirm
     kickTarget?.let { targetMem ->
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { kickTarget = null },
-            containerColor = colors.surface,
-            title = { Text(t("confirm_kick_title", "Kick Member"), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
-            text = {
+            icon = LinkUpIcons.UserX,
+            iconTint = colors.liveRed,
+            eyebrow = "MODERATION",
+            title = t("confirm_kick_title", "Kick Member"),
+            body = {
                 Text(
                     text = t("confirm_kick_desc", "Remove {name} from the squad?").replace("{name}", targetMem.name),
                     color = colors.textSecondary,
-                    fontSize = 13.sp
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
+                    textAlign = TextAlign.Center
                 )
             },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = t("confirm_kick_btn", "Kick User"),
+                    containerColor = colors.liveRed,
+                    contentColor = Color.White,
                     onClick = {
                         kickTarget = null
                         scope.launch {
@@ -1215,15 +1219,14 @@ fun GroupInfoScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.liveRed, contentColor = Color.White)
-                ) {
-                    Text(t("confirm_kick_btn", "Kick User"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { kickTarget = null }) {
-                    Text(t("common_cancel", "Cancel"), color = colors.textSecondary)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SleekSecondaryButton(
+                    text = t("common_cancel", "Cancel"),
+                    contentColor = colors.textSecondary,
+                    onClick = { kickTarget = null },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
@@ -1232,17 +1235,13 @@ fun GroupInfoScreen(
     punishTarget?.let { (uid, kind) ->
         var isTemp by remember { mutableStateOf(true) }
         var durationDays by remember { mutableIntStateOf(1) }
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { punishTarget = null },
-            containerColor = colors.surface,
-            title = {
-                Text(
-                    text = if (kind == "ban") t("punish_ban_title", "Ban Member") else t("punish_restrict_title", "Restrict Writing"),
-                    color = colors.textPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
+            icon = LinkUpIcons.AlertTriangle,
+            iconTint = colors.liveRed,
+            eyebrow = "MODERATION",
+            title = if (kind == "ban") t("punish_ban_title", "Ban Member") else t("punish_restrict_title", "Restrict Writing"),
+            body = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${t("punish_configure", "Configure restriction for")} ${members[uid]?.name ?: "user"}:", color = colors.textSecondary, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1263,15 +1262,18 @@ fun GroupInfoScreen(
                                         .clickable { durationDays = d }
                                         .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
-                                    Text("${d}d", color = if (active) Color.Black else colors.textSecondary, fontWeight = FontWeight.Bold)
+                                    Text("${d}d", color = if (active) Color(0xFF06090B) else colors.textSecondary, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
                     }
                 }
             },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = t("punish_apply_restrict", "Apply Restriction"),
+                    containerColor = colors.liveRed,
+                    contentColor = Color.White,
                     onClick = {
                         punishTarget = null
                         val fmt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply {
@@ -1298,47 +1300,52 @@ fun GroupInfoScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.liveRed, contentColor = Color.White)
-                ) {
-                    Text(t("punish_apply_restrict", "Apply Restriction"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { punishTarget = null }) {
-                    Text(t("common_cancel", "Cancel"), color = colors.textSecondary)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SleekSecondaryButton(
+                    text = t("common_cancel", "Cancel"),
+                    contentColor = colors.textSecondary,
+                    onClick = { punishTarget = null },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
 
     // Privacy Switch Dialog
     if (showPrivacyDialog) {
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { showPrivacyDialog = false },
-            containerColor = colors.surface,
-            title = { Text(t("sq_privacy_modal_title", "Squad Privacy"), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
-            text = {
+            icon = LinkUpIcons.Globe,
+            iconTint = colors.accentTeal,
+            eyebrow = "VISIBILITY",
+            title = t("sq_privacy_modal_title", "Squad Privacy"),
+            body = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("public" to t("sq_public", "Public"), "private" to t("sq_private", "Private")).forEach { (k, lbl) ->
                         val active = tempPrivacy == k
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(1.dp, if (active) colors.accentTeal else colors.border, RoundedCornerShape(12.dp))
-                                .clickable { tempPrivacy = k }
+                                .sleekCard(
+                                    shape = RoundedCornerShape(14.dp),
+                                    containerColor = if (active) colors.accentTeal.copy(alpha = 0.12f) else colors.bg,
+                                    accentGlow = if (active) colors.accentTeal else null
+                                )
+                                .bounceClick { tempPrivacy = k }
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(if (k == "public") Icons.Rounded.Public else Icons.Rounded.Lock, contentDescription = null, tint = if (active) colors.accentTeal else colors.textSecondary)
+                            Icon(if (k == "public") LinkUpIcons.Globe else LinkUpIcons.Lock, contentDescription = null, tint = if (active) colors.accentTeal else colors.textSecondary, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(10.dp))
                             Text(lbl, color = colors.textPrimary, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = t("sq_confirm_status", "Confirm Status"),
                     onClick = {
                         showPrivacyDialog = false
                         scope.launch {
@@ -1352,55 +1359,61 @@ fun GroupInfoScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color.Black)
-                ) {
-                    Text(t("sq_confirm_status", "Confirm Status"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { showPrivacyDialog = false }) {
-                    Text(t("common_cancel", "Cancel"), color = colors.textSecondary)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SleekSecondaryButton(
+                    text = t("common_cancel", "Cancel"),
+                    contentColor = colors.textSecondary,
+                    onClick = { showPrivacyDialog = false },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
 
     // Disband / Delete Group Confirm
     if (showDisbandDialog) {
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { showDisbandDialog = false },
-            containerColor = colors.surface,
-            title = { Text(t("gs_delete_group_btn", "Delete Group"), color = colors.liveRed, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(t("gs_delete_warning", "This action is irreversible."), color = colors.textSecondary, fontSize = 13.sp)
+            icon = LinkUpIcons.Trash2,
+            iconTint = colors.liveRed,
+            eyebrow = "DANGER ZONE",
+            title = t("gs_delete_group_btn", "Delete Group"),
+            body = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(t("gs_delete_warning", "This action is irreversible."), color = colors.textSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
                     Text(t("sq_type_to_confirm", "Type {title} to confirm:").replace("{title}", title), color = colors.textPrimary, fontSize = 12.sp)
-                    OutlinedTextField(value = disbandConfirmText, onValueChange = { disbandConfirmText = it }, singleLine = true)
+                    SleekTextField(
+                        value = disbandConfirmText,
+                        onValueChange = { disbandConfirmText = it },
+                        placeholder = title
+                    )
                 }
             },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = t("gs_delete_group_btn", "Delete Group"),
                     enabled = disbandConfirmText == title,
+                    containerColor = colors.liveRed,
+                    contentColor = Color.White,
                     onClick = {
                         showDisbandDialog = false
                         scope.launch {
                             supabase.deleteConversationRow(conversationId).onSuccess { onDisbandOrLeft() }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.liveRed, contentColor = Color.White)
-                ) {
-                    Text(t("gs_delete_group_btn", "Delete Group"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { showDisbandDialog = false }) {
-                    Text(t("common_cancel", "Cancel"), color = colors.textSecondary)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SleekSecondaryButton(
+                    text = t("common_cancel", "Cancel"),
+                    contentColor = colors.textSecondary,
+                    onClick = { showDisbandDialog = false },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
 }
-
 @Composable
 private fun GroupTabButton(label: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = LinkUpTheme.colors
