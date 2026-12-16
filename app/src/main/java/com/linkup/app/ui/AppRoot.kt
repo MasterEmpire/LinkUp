@@ -58,6 +58,7 @@ import com.linkup.app.ui.screens.HomeScreen
 import com.linkup.app.ui.screens.ModulePlaceholderScreen
 import com.linkup.app.ui.screens.ProfileShellScreen
 import com.linkup.app.ui.screens.QuickAuthScreen
+import com.linkup.app.ui.screens.StudyScreen
 import com.linkup.app.ui.theme.LinkUpTheme
 
 @Composable
@@ -156,10 +157,28 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                     subtitle = "Gibi News feed, campus channels, and announcements arrive in Phase 2.",
                                     phaseLabel = "PHASE 2"
                                 )
-                                AppTab.STUDY -> ModulePlaceholderScreen(
-                                    title = t("nav_study", "Study"),
-                                    subtitle = "Heaven Academy Book Reader, Exam Pavilion, and Flashcards arrive in Phase 4.",
-                                    phaseLabel = "PHASE 4"
+                                AppTab.STUDY -> StudyScreen(
+                                    state = state,
+                                    t = t,
+                                    onNavigateTab = vm::setTab,
+                                    onOpenMiron = {
+                                        Toast.makeText(context, "Miron AI Chat arrives next", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onOpenBook = { book, page ->
+                                        Toast.makeText(context, "Opening ${book.title} (p. $page) — Book Reader is Step 2!", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onOpenExams = {
+                                        Toast.makeText(context, "Exam Pavilion is Step 3!", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onOpenFlashcards = {
+                                        Toast.makeText(context, "Flashcard Arena is Step 4!", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onOpenMathVisualizer = {
+                                        Toast.makeText(context, "Math Canvas is Step 4!", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onShowToast = { msg ->
+                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                    }
                                 )
                                 AppTab.CONNECT -> ModulePlaceholderScreen(
                                     title = t("nav_connect", "Connect"),
