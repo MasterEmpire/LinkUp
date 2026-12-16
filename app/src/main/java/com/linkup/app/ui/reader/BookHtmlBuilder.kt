@@ -43,7 +43,7 @@ object BookHtmlBuilder {
             .replace(Regex("""\b(color\s*:\s*)(#000000|#000|#111111|#111|#222222|#222|black)\s*;""", RegexOption.IGNORE_CASE), "$1var(--text-color);")
     }
 
-    private fun resolveAssetUrl(url: String?, bookTitle: String): String {
+    fun resolveAssetUrl(url: String?, bookTitle: String): String {
         if (url.isNullOrBlank()) return ""
         var clean = url.trim()
         if (clean.contains("supabase.co")) {
@@ -134,9 +134,11 @@ object BookHtmlBuilder {
             .replace("\\Rightarrow", "⇒")
             .replace("\\Pi", "∏")
             .replace(Regex("""\[iso:\s*([^:]+)\s*:\s*([^:]+)\s*:\s*([^\]]+)\s*]"""), """<span class="chem-isotope"><span class="iso-sub">$2</span><span class="iso-super">$1</span></span>$3""")
+            .replace(Regex("""\^\{([^{}]+)\}_\{([^{}]+)\}([A-Za-z0-9()]+)"""), """<span class="chem-isotope"><span class="iso-sub">$2</span><span class="iso-super">$1</span></span>$3""")
             .replace(Regex("""\[vec:\s*([^\]]+)\s*]"""), """<span class="math-vec"><span class="vec-arrow">→</span><span class="vec-base">$1</span></span>""")
             .replace(Regex("""\\vec\{([^{}]+)\}"""), """<span class="math-vec"><span class="vec-arrow">→</span><span class="vec-base">$1</span></span>""")
             .replace(Regex("""\[hat:\s*([^\]]+)\s*]"""), """<span class="math-hat"><span class="hat-accent">^</span><span class="hat-base">$1</span></span>""")
+            .replace(Regex("""\\hat\{([^{}]+)\}"""), """<span class="math-hat"><span class="hat-accent">^</span><span class="hat-base">$1</span></span>""")
             .replace(Regex("""\[sqrt:\s*([^\]]+)\s*]"""), """<span class="math-sqrt"><span class="sqrt-radical">√</span><span class="sqrt-stem">$1</span></span>""")
             .replace(Regex("""\\sqrt\{([^{}]+)\}"""), """<span class="math-sqrt"><span class="sqrt-radical">√</span><span class="sqrt-stem">$1</span></span>""")
             .replace(Regex("""\[frac:\s*([^|\]]+)\s*\|\s*([^\]]+)\s*]"""), """<span class="math-fraction"><span class="numerator">$1</span><span class="denominator">$2</span></span>""")
@@ -145,6 +147,13 @@ object BookHtmlBuilder {
             .replace("[arrow]", """<span class="chem-arrow-symbol">⟶</span>""")
             .replace(Regex("""\[rev-arrow:\s*([^\]]+)\s*]"""), """<span class="chem-arrow-wrap"><span class="chem-arrow-cond">$1</span><span class="chem-arrow-symbol">⇌</span></span>""")
             .replace("[rev-arrow]", """<span class="chem-arrow-symbol">⇌</span>""")
+            .replace(Regex("""\[eval:\s*([^|\]]+)\s*\|\s*([^|\]]+)\s*\|\s*([^\]]+)\s*]"""), """<span class="math-eval-bracket"><span class="eval-body">$1</span><span class="eval-limits"><span class="eval-upper">$3</span><span class="eval-lower">$2</span></span></span>""")
+            .replace(Regex("""\[eval-bracket:\s*([^|\]]+)\s*\|\s*([^|\]]+)\s*\|\s*([^\]]+)\s*]"""), """<span class="math-eval-bracket"><span class="eval-body">$1</span><span class="eval-limits"><span class="eval-upper">$2</span><span class="eval-lower">$3</span></span></span>""")
+            .replace(Regex("""\[eval-bar:\s*([^|\]]+)\s*\|\s*([^|\]]+)\s*\|\s*([^\]]+)\s*]"""), """<span class="math-eval-bar"><span class="eval-body">$1</span><span class="eval-limits"><span class="eval-upper">$2</span><span class="eval-lower">$3</span></span></span>""")
+            .replace(Regex("""\[cases:\s*([^\]]+)\s*]""")) { m ->
+                val rows = m.groupValues[1].split("|").joinToString("") { "<span>${it.trim()}</span>" }
+                """<span class="math-piecewise-cases"><span class="case-brace">{</span><span class="case-rows">$rows</span></span>"""
+            }
             .replace(Regex("""\^\{(.*?)\}"""), "<sup>$1</sup>")
             .replace(Regex("""_\{(.*?)\}"""), "<sub>$1</sub>")
 
@@ -198,20 +207,26 @@ object BookHtmlBuilder {
         }
     }
 
-    private fun escAttr(s: String): String =
+    fun escAttr(s: String): String =
         s.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
 
     private fun buildStyleAttr(b: JSONObject): String {
         val st = b.optJSONObject("style") ?: return ""
         val parts = mutableListOf<String>()
         val color = st.optString("color", "").lowercase().trim()
-        if (color.isNotBlank() && color !in setOf("#000", "#000000", "black", "#111", "#111111", "#222", "#222222", "#333", "#333333")) {
+        val darkSet = setOf("#000", "#000000", "black", "#1a1a1a", "#111", "#111111", "#222", "#222222", "#333", "#333333", "rgb(0,0,0)", "rgb(0, 0, 0)")
+        if (color.isNotBlank() && color !in darkSet) {
             parts.add("color:${st.optString("color")}")
         }
-        st.optString("align", "").takeIf { it.isNotBlank() }?.let { parts.add("text-align:$it") }
+        st.optString("align", "").takeIf { it.isNotBlank() }?.let { align ->
+            parts.add("text-align:$align")
+            if (align == "center") { parts.add("margin-left:auto"); parts.add("margin-right:auto") }
+            else if (align == "right") { parts.add("margin-left:auto"); parts.add("margin-right:0") }
+        }
         if (st.optBoolean("bold", false)) parts.add("font-weight:bold")
         if (st.optBoolean("italic", false)) parts.add("font-style:italic")
         if (st.optBoolean("underline", false)) parts.add("text-decoration:underline")
+        st.optString("transform", "").takeIf { it.isNotBlank() }?.let { parts.add("text-transform:$it") }
         st.optString("size", "").takeIf { it.isNotBlank() }?.let { parts.add("font-size:$it") }
         return if (parts.isEmpty()) "" else """ style="${escAttr(parts.joinToString(";"))}" """
     }
@@ -227,11 +242,80 @@ object BookHtmlBuilder {
         val bType = b.optString("type", "paragraph").ifBlank { "paragraph" }
         val customCls = b.optString("className", "")
         val styleAttr = buildStyleAttr(b)
+        val effBookTitle = bookTitle.ifBlank { if (prefix == "anthro") "Anthropology" else "" }
         val aiBtn = if (aiExploreEnabled && b.optBoolean("ai_ready", false)) {
             """<button class="ai-btn-inline" onclick="LinkUpBridge.onAiExplore($pageNumber, $blockIndex)">✨ AI Explore</button>"""
         } else ""
 
-        // 1. Spacers & Dividers
+        val subjectSpecific = SubjectBlockRenderer.renderSubjectSpecificBlock(
+            b = b,
+            bType = bType,
+            prefix = prefix,
+            styleAttr = styleAttr,
+            customCls = customCls,
+            bookTitle = effBookTitle,
+            aiBtn = aiBtn,
+            renderChildBlock = { child -> renderBlockHtml(child, prefix, bookTitle, pageNumber, blockIndex, aiExploreEnabled) }
+        )
+        if (subjectSpecific != null) return subjectSpecific
+
+        // Universal Fallbacks (Registry.jsx Sections 0 - 8)
+        val isUnitOrChapter = (bType.contains("unit") && !bType.contains("outcomes") && !bType.contains("summary")) ||
+            (bType.contains("chapter") && !bType.contains("outcomes") && !bType.contains("summary")) ||
+            bType == "title-page" ||
+            (b.optString("number", "").isNotBlank() && (b.has("title") || bType == "header" || bType.contains("head")))
+
+        if (isUnitOrChapter) {
+            val rawNum = b.optString("number", b.optString("label", "")).trim()
+            val isSub = Regex("""^\d+(\.\d+)+$""").matches(rawNum)
+            var formattedLabel = rawNum
+            if (!isSub && rawNum.isNotBlank() && !Regex("""^(unit|chapter|part|module)\b""", RegexOption.IGNORE_CASE).containsMatchIn(rawNum)) {
+                val usesUnit = prefix in setOf("anthro", "history", "snie", "mced") || bType.contains("unit")
+                formattedLabel = "${if (usesUnit) "Unit" else "Chapter"} $rawNum"
+            }
+            val titleTxt = b.optString("title", if (isSub) "" else b.optString("body", "")).ifBlank { b.optString("main", "") }
+            val isChap = bType.contains("chapter")
+            return buildString {
+                append("""<div class="book-block type-unit-header type-chapter-header chapter-header ${if (prefix.isNotBlank()) (if (isChap) "$prefix-chapter-header" else "$prefix-unit-header") else ""} $customCls"$styleAttr>""")
+                if (formattedLabel.isNotBlank()) append("""<div class="book-block-label chapter-number ${if (prefix.isNotBlank()) "$prefix-unit-label $prefix-chapter-num" else ""}">${fmt(formattedLabel)}</div>""")
+                if (titleTxt.isNotBlank()) append("""<h1 class="book-block-title chapter-title ${if (prefix.isNotBlank()) "$prefix-unit-title $prefix-chapter-title" else ""}">${fmt(titleTxt)}</h1>""")
+                b.optString("hours", "").takeIf { it.isNotBlank() }?.let {
+                    append("""<div class="book-block-hours ${if (prefix.isNotBlank()) "$prefix-unit-hours" else ""}">${fmt(it)}</div>""")
+                }
+                b.optString("sub", "").takeIf { it.isNotBlank() }?.let {
+                    val lvl = b.optString("level", "").takeIf { l -> l.isNotBlank() }?.let { l -> "level-$l" }.orEmpty()
+                    append("""<div class="book-block-sub ${if (prefix.isNotBlank()) "$prefix-unit-sub $prefix-sub-header" else ""} $lvl">${fmt(it)}</div>""")
+                }
+                append("$aiBtn</div>")
+            }
+        }
+
+        if (bType == "cover" || bType.contains("-cover")) {
+            val titleTxt = b.optString("title", "")
+            val subTxt = b.optString("subtitle", "")
+            val codeTxt = b.optString("code", "")
+            val instTxt = b.optString("institution", "")
+            return buildString {
+                append("""<div class="book-cover-container ${if (prefix.isNotBlank()) "$prefix-cover-container" else ""} $customCls"$styleAttr>""")
+                b.optString("topTitle", "").takeIf { it.isNotBlank() }?.let { append("""<div class="$prefix-cover-top">${fmt(it)}</div>""") }
+                if (titleTxt.isNotBlank()) append("""<h1 class="$prefix-cover-title">${fmt(titleTxt)}</h1>""")
+                if (subTxt.isNotBlank()) append("""<h2 class="$prefix-cover-subtitle">${fmt(subTxt)}</h2>""")
+                if (codeTxt.isNotBlank()) append("""<div class="$prefix-cover-code">${fmt(codeTxt)}</div>""")
+                if (instTxt.isNotBlank()) append("""<div class="$prefix-cover-institution">${fmt(instTxt)}</div>""")
+                val authorsArr = b.optJSONArray("authors")
+                if (authorsArr != null) {
+                    append("""<div class="$prefix-cover-authors $prefix-cover-authors-box"><ul class="$prefix-cover-authors-list">""")
+                    for (i in 0 until authorsArr.length()) append("<li>${fmt(authorsArr.optString(i, ""))}</li>")
+                    append("</ul></div>")
+                } else b.optString("authors", "").takeIf { it.isNotBlank() }?.let {
+                    append("""<div class="$prefix-cover-authors">${fmt(it)}</div>""")
+                }
+                b.optString("location", "").takeIf { it.isNotBlank() }?.let { append("""<div class="$prefix-cover-location">${fmt(it)}</div>""") }
+                b.optString("date", "").takeIf { it.isNotBlank() }?.let { append("""<div class="$prefix-cover-date">${fmt(it)}</div>""") }
+                append("$aiBtn</div>")
+            }
+        }
+
         if (bType == "spacer") {
             val h = b.optString("height", "20px")
             return """<div class="book-block type-spacer $customCls" style="height:$h;"></div>"""
@@ -240,7 +324,6 @@ object BookHtmlBuilder {
             return """<hr class="book-divider type-$bType $customCls" />"""
         }
 
-        // 2. Graphics & SVGs
         val imgUrl = b.optString("url", "")
             .ifBlank { b.optString("src", "") }
             .ifBlank { b.optString("imageUrl", "") }
@@ -251,21 +334,20 @@ object BookHtmlBuilder {
             val mediaHtml = if (svgCode.isNotBlank()) {
                 """<div class="book-graphic-svg-wrap">$svgCode</div>"""
             } else if (imgUrl.isNotBlank()) {
-                """<img class="book-graphic-img" loading="lazy" src="${escAttr(resolveAssetUrl(imgUrl, bookTitle))}" alt="${escAttr(caption)}" />"""
+                """<img class="book-graphic-img" loading="lazy" src="${escAttr(resolveAssetUrl(imgUrl, effBookTitle))}" alt="${escAttr(caption)}" />"""
             } else ""
-            val capHtml = if (caption.isNotBlank()) """<div class="book-graphic-caption ${if (prefix.isNotBlank()) "$prefix-figure-caption" else ""}">${formatInlineText(caption)}</div>""" else ""
-            val srcLine = b.optString("source", "").takeIf { it.isNotBlank() }?.let { """<div class="book-graphic-source">${formatInlineText(it)}</div>""" } ?: ""
-            return """<div class="book-graphic-container type-$bType ${if (prefix.isNotBlank()) "$prefix-figure $prefix-$bType" else ""} $customCls"$styleAttr>$mediaHtml$capHtml$srcLine$aiBtn</div>"""
+            val capHtml = if (caption.isNotBlank()) """<div class="book-graphic-caption univ-graphic-caption ${if (prefix.isNotBlank()) "$prefix-figure-caption" else ""}">${formatInlineText(caption)}</div>""" else ""
+            val srcLine = b.optString("source", "").takeIf { it.isNotBlank() }?.let { """<div class="book-graphic-source ${if (prefix.isNotBlank()) "$prefix-source-line" else ""}">${formatInlineText(it)}</div>""" } ?: ""
+            return """<div class="book-graphic-container univ-graphic-container type-$bType ${if (prefix.isNotBlank()) "$prefix-figure $prefix-$bType" else ""} $customCls"$styleAttr>$mediaHtml$capHtml$srcLine$aiBtn</div>"""
         }
 
-        // 3. Tables
         b.optJSONArray("rows")?.let { rows ->
             val sb = StringBuilder()
             sb.append("""<div class="book-table-wrapper type-$bType $customCls"$styleAttr>""")
             b.optString("title", "").takeIf { it.isNotBlank() }?.let {
-                sb.append("""<div class="book-table-title">${formatInlineText(it)}</div>""")
+                sb.append("""<div class="book-table-title ${if (prefix.isNotBlank()) "$prefix-table-caption" else ""}">${formatInlineText(it)}</div>""")
             }
-            sb.append("""<table class="book-table univ-table ${if (prefix.isNotBlank()) "$prefix-table $prefix-$bType" else ""}"><tbody>""")
+            sb.append("""<table class="book-table univ-table ${if (prefix.isNotBlank()) "$prefix-table $prefix-$bType" else ""} $customCls"><tbody>""")
             val headerStyle = b.optBoolean("headerStyle", true)
             for (r in 0 until rows.length()) {
                 val row = rows.optJSONArray(r) ?: continue
@@ -284,36 +366,13 @@ object BookHtmlBuilder {
             return sb.toString()
         }
 
-        // 4. Unit & Chapter Headers
-        val bodyStr = b.optString("body", "")
-        val isUnitOrChapter = (bType.contains("unit") && !bType.contains("outcomes") && !bType.contains("summary")) ||
-            (bType.contains("chapter") && !bType.contains("outcomes") && !bType.contains("summary")) ||
-            bType == "title-page" ||
-            bType == "cover" || bType.endsWith("-cover")
-        if (isUnitOrChapter) {
-            val rawNum = b.optString("number", b.optString("label", "")).trim()
-            val titleTxt = b.optString("title", b.optString("main", bodyStr))
-            val subTxt = b.optString("sub", b.optString("subtitle", ""))
-            val hoursTxt = b.optString("hours", "")
-            val cls = if (bType.contains("cover") || bType == "title-page") "book-cover-container" else "book-block type-unit-header type-chapter-header chapter-header"
-            return buildString {
-                append("""<div class="$cls ${if (prefix.isNotBlank()) "$prefix-$bType" else ""} $customCls"$styleAttr>""")
-                if (rawNum.isNotBlank()) append("""<div class="book-block-label">${formatInlineText(rawNum)}</div>""")
-                if (titleTxt.isNotBlank()) append("""<h1 class="book-block-title">${formatInlineText(titleTxt)}</h1>""")
-                if (subTxt.isNotBlank()) append("""<div class="book-block-sub">${formatInlineText(subTxt)}</div>""")
-                if (hoursTxt.isNotBlank()) append("""<div class="book-block-hours">${formatInlineText(hoursTxt)}</div>""")
-                append(aiBtn)
-                append("</div>")
-            }
-        }
-
-        // 5. Lists & Callout / Box Containers
         b.optJSONArray("items")?.let { items ->
             val bulletMap = mapOf("arrow" to "➢", "diamond" to "❖", "check" to "✓", "dot" to "•", "star" to "★", "square" to "▪", "dash" to "–")
             val bChar = bulletMap[b.optString("bullet", "dot")] ?: "•"
             val isOrdered = bType.contains("numbered") || bType.contains("ordered")
             val isBox = bType.contains("box") || bType.contains("outcomes") || bType.contains("objective") || bType.contains("review") || bType.contains("callout") || bType.contains("prompt") || bType.contains("summary") || bType.contains("reflection") || bType.contains("activity")
             val boxCls = if (isBox) "book-box-container ${if (prefix.isNotBlank()) "$prefix-$bType" else ""}" else ""
+            val bodyStr = b.optString("body", "")
             return buildString {
                 append("""<div class="book-list-container univ-list-block type-$bType $boxCls $customCls"$styleAttr>""")
                 b.optString("title", b.optString("label", "")).takeIf { it.isNotBlank() }?.let {
@@ -322,15 +381,44 @@ object BookHtmlBuilder {
                 if (bodyStr.isNotBlank()) append("""<div style="margin-bottom:6px;">${formatInlineText(bodyStr)}</div>""")
                 for (i in 0 until items.length()) {
                     val item = items.opt(i)
-                    val txt = if (item is JSONObject) item.optString("text", item.optString("question", "")) else item?.toString().orEmpty()
+                    val itemObj = item as? JSONObject
+                    val txt = itemObj?.optString("text", itemObj.optString("question", "")) ?: item?.toString().orEmpty()
                     val marker = if (isOrdered) "${i + 1}." else bChar
-                    append("""<div class="book-list-item"><div class="book-bullet-char">$marker</div><div class="book-list-text">${formatInlineText(txt)}</div></div>""")
+                    append("""<div class="book-list-item"><div class="book-bullet-char">$marker</div><div class="book-list-text">${formatInlineText(txt)}""")
+                    itemObj?.optJSONArray("subquestions")?.let { sqs ->
+                        append("""<ol class="review-subquestions">""")
+                        for (sqIdx in 0 until sqs.length()) {
+                            val sq = sqs.opt(sqIdx)
+                            val sqTxt = if (sq is JSONObject) sq.optString("text", "") else sq?.toString().orEmpty()
+                            append("<li>${formatInlineText(sqTxt)}</li>")
+                        }
+                        append("</ol>")
+                    }
+                    append("</div></div>")
                 }
                 append("$aiBtn</div>")
             }
         }
 
-        // 6. Arguments (Premises + Line + Conclusion)
+        if (bType == "kv-list" || bType.contains("toc") || b.has("entries")) {
+            val listItems = b.optJSONArray("entries") ?: b.optJSONArray("items") ?: JSONArray()
+            val isToc = bType.contains("toc")
+            val containerCls = if (isToc) "book-toc-container ${if (prefix.isNotBlank()) "$prefix-toc-container toc-container" else "toc-container"}" else "book-kv-container"
+            return buildString {
+                append("""<div class="$containerCls type-$bType $customCls"$styleAttr>""")
+                for (i in 0 until listItems.length()) {
+                    val row = listItems.optJSONObject(i) ?: continue
+                    if (isToc || row.has("page")) {
+                        val lvl = row.optInt("level", 0)
+                        append("""<div class="book-toc-item toc-entry level-$lvl"><span class="book-toc-text toc-text">${formatInlineText(row.optString("text", row.optString("label", row.optString("title", ""))))}</span><span class="book-toc-dots toc-dots"></span><span class="book-toc-page toc-page">${escAttr(row.optString("page", ""))}</span></div>""")
+                    } else {
+                        append("""<div class="book-kv-row"><div class="book-kv-label">${formatInlineText(row.optString("label", ""))}</div><div class="book-kv-separator">:</div><div class="book-kv-value">${formatInlineText(row.optString("value", ""))}</div></div>""")
+                    }
+                }
+                append("$aiBtn</div>")
+            }
+        }
+
         b.optJSONArray("premises")?.let { premises ->
             return buildString {
                 append("""<div class="book-argument-block type-$bType $customCls"$styleAttr>""")
@@ -345,13 +433,11 @@ object BookHtmlBuilder {
             }
         }
 
-        // 7. Footers
         if (bType.contains("footer") || b.has("val")) {
             val pageVal = b.optString("val", b.optString("page", pageNumber.toString()))
-            return """<div class="book-footer univ-footer $customCls"><span>${formatInlineText(b.optString("authors", b.optString("title", "")))}</span><span class="footer-page">${formatInlineText(pageVal)}</span></div>"""
+            return """<div class="book-footer univ-footer type-$bType ${if (prefix.isNotBlank()) "$prefix-footer" else ""} $customCls"><span>${formatInlineText(b.optString("authors", b.optString("title", "")))}</span><span class="footer-page">${formatInlineText(pageVal)}</span></div>"""
         }
 
-        // 8. Generic Paragraph / Heading / Callout / Example / Equation
         val mainText = b.optString("body", "")
             .ifBlank { b.optString("text", "") }
             .ifBlank { b.optString("main", "") }
@@ -367,7 +453,7 @@ object BookHtmlBuilder {
             if (titleTxt.isNotBlank()) append("""<h3 class="book-block-title">${formatInlineText(titleTxt)}</h3>""")
             if (subTxt.isNotBlank()) append("""<div class="book-block-sub">${formatInlineText(subTxt)}</div>""")
             if (mainText.isNotBlank()) {
-                val bodyCls = if (isHeading) "book-block-title" else "book-block-body"
+                val bodyCls = if (isHeading) "book-block-title" else "book-block-body univ-p-block"
                 append("""<div class="$bodyCls">${formatInlineText(mainText)}</div>""")
             }
             if (solutionTxt.isNotBlank()) {
@@ -387,6 +473,7 @@ object BookHtmlBuilder {
         customCss: String?,
         aiExploreEnabled: Boolean,
         questionsByPageKey: Map<String, List<MappedQuestion>>,
+        baseCss: String,
         theme: String,
         initialPage: Int
     ): String {
@@ -411,10 +498,18 @@ object BookHtmlBuilder {
             }
             for (bIdx in 0 until blocks.length()) {
                 val blockObj = blocks.optJSONObject(bIdx) ?: continue
+                val bt = blockObj.optString("type", "")
+                val wrapCls = when {
+                    bt == "spacer" -> "block-target-wrapper is-spacer-wrapper"
+                    bt.contains("footer") -> "block-target-wrapper is-footer-wrapper"
+                    else -> "block-target-wrapper"
+                }
+                pagesHtml.append("""<div class="$wrapCls">""")
                 pagesHtml.append(renderBlockHtml(blockObj, prefix, bookTitle, pNum, bIdx, aiExploreEnabled))
+                pagesHtml.append("</div>")
             }
             if (!hasFooter && !page.isCover) {
-                pagesHtml.append("""<div class="book-footer univ-footer"><span></span><span class="footer-page">$displayPage</span></div>""")
+                pagesHtml.append("""<div class="block-target-wrapper is-footer-wrapper"><div class="book-footer univ-footer"><span></span><span class="footer-page">$displayPage</span></div></div>""")
             }
             pagesHtml.append("</div>")
 
@@ -437,101 +532,7 @@ object BookHtmlBuilder {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=794, initial-scale=0.48, minimum-scale=0.35, maximum-scale=3.0, user-scalable=yes" />
 <style>
-:root, html.theme-light {
-  --bg-color: #e2e4e8;
-  --page-bg: #ffffff;
-  --text-color: #111111;
-  --accent: #0d9488;
-  --border: #cccccc;
-  --book-border: #222222;
-}
-html.theme-dark {
-  --bg-color: #0c0c0c;
-  --page-bg: #141416;
-  --text-color: #f3f4f6;
-  --accent: #42d7b8;
-  --border: rgba(255,255,255,0.14);
-  --book-border: rgba(255,255,255,0.28);
-}
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body {
-  margin: 0; padding: 0;
-  background: var(--bg-color);
-  color: var(--text-color);
-  font-family: 'Times New Roman', Times, 'Noto Sans Ethiopic', serif;
-  transition: background-color 0.25s ease, color 0.25s ease;
-}
-#book-layer {
-  width: 794px;
-  margin: 0 auto;
-  padding: 28px 0 110px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
-.page-wrapper {
-  width: 794px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  content-visibility: auto;
-  contain-intrinsic-size: 794px 1123px;
-}
-.page-canvas {
-  width: 794px;
-  min-height: 1123px;
-  padding: 58px 66px 40px 66px;
-  background: var(--page-bg) !important;
-  color: var(--text-color) !important;
-  box-shadow: 0 10px 35px rgba(0,0,0,0.35);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  position: relative;
-}
-.page-canvas *::selection { background: rgba(66, 215, 184, 0.35); }
-.manual-flag {
-  position: absolute; top: 0; right: 0;
-  background: #ff4757; color: #fff; padding: 5px 12px;
-  font-size: 12px; font-weight: bold; font-family: sans-serif;
-}
-.book-block { width: 100%; margin-bottom: 14px; line-height: 1.56; text-align: justify; font-size: 16px; }
-.book-block.type-paragraph .book-block-body { text-indent: 1.5em; }
-.book-block-title { font-size: 1.15rem; font-weight: 700; margin: 16px 0 8px 0; font-family: sans-serif; color: var(--text-color); }
-.book-block-label { font-weight: 700; color: var(--accent); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 1px; font-family: sans-serif; }
-.type-unit-header, .type-chapter-header, .book-cover-container { text-align: center; margin: 24px 0; padding-bottom: 14px; border-bottom: 1.5px solid var(--border); }
-.book-cover-container .book-block-title { font-size: 2rem; margin: 16px 0; }
-.book-box-container { border: 1px solid var(--border); background: rgba(128,128,128,0.06); border-radius: 12px; padding: 14px 18px; margin: 16px 0; }
-.book-box-title { font-weight: 700; color: var(--accent); margin-bottom: 6px; font-family: sans-serif; }
-.book-list-container { display: flex; flex-direction: column; gap: 7px; margin: 12px 0; padding-left: 8px; }
-.book-list-item { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; font-size: 15.5px; }
-.book-bullet-char { color: var(--accent); font-weight: 700; flex-shrink: 0; }
-.book-graphic-container { width: 100%; text-align: center; margin: 14px 0; }
-.book-graphic-img { max-width: 100%; height: auto; border-radius: 4px; }
-.book-graphic-caption { font-size: 13px; font-style: italic; opacity: 0.8; margin-top: 6px; }
-.book-table-wrapper { width: 100%; margin: 14px 0; overflow-x: auto; }
-.book-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.book-table th, .book-table td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
-.book-table th { background: rgba(128,128,128,0.1); font-weight: 700; }
-.book-argument-block { margin: 16px auto; min-width: 240px; width: fit-content; }
-.book-argument-line { border: none; border-top: 1.5px solid var(--text-color); margin: 6px 0; }
-.book-argument-conclusion { font-weight: 600; }
-.book-footer { margin-top: auto; padding-top: 18px; display: flex; justify-content: space-between; font-size: 14px; opacity: 0.7; }
-.math-fraction { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 0.85em; margin: 0 2px; }
-.math-fraction .numerator { border-bottom: 1px solid currentColor; padding: 0 3px; }
-.math-fraction .denominator { padding: 0 3px; }
-.ai-btn-inline {
-  display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 12px;
-  background: rgba(66,215,184,0.12); border: 1px solid rgba(66,215,184,0.4);
-  color: var(--accent); font-size: 12px; font-weight: 600; font-family: sans-serif;
-}
-.page-q-banner {
-  width: 794px; padding: 14px 20px; border-radius: 14px;
-  background: rgba(66, 215, 184, 0.12); border: 1px solid var(--accent);
-  color: var(--text-color); font-family: sans-serif; font-size: 15px; font-weight: 600;
-  display: flex; justify-content: space-between; align-items: center; cursor: pointer;
-}
-.page-q-banner .pq-cta { color: var(--accent); font-weight: 700; }
+$baseCss
 $normalizedCustomCss
 </style>
 </head>
