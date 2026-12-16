@@ -51,7 +51,9 @@ data class LinkUpUiState(
     val universities: List<UniversityItem> = emptyList(),
     val mistakeCount: Int = 0,
     val lastReadBook: LastReadBook? = null,
-    val isBooksLoading: Boolean = true
+    val isBooksLoading: Boolean = true,
+    val activeBook: BookItem? = null,
+    val activeBookInitialPage: Int = 1
 )
 
 class LinkUpViewModel(application: Application) : AndroidViewModel(application) {
@@ -338,6 +340,53 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         telemetry.switchFeature(tab.id)
         telemetry.logInteraction()
         _uiState.update { it.copy(activeTab = tab) }
+    }
+
+    fun openBook(book: BookItem, page: Int = 1) {
+        telemetry.switchFeature("books")
+        telemetry.logInteraction()
+        _uiState.update {
+            it.copy(
+                activeBook = book,
+                activeBookInitialPage = page.coerceAtLeast(1)
+            )
+        }
+    }
+
+    fun closeBook() {
+        telemetry.flush()
+        telemetry.clearBookContext()
+        telemetry.switchFeature(_uiState.value.activeTab.id)
+        _uiState.update { it.copy(activeBook = null) }
+    }
+
+    fun updateLastReadPage(book: BookItem, page: Int) {
+        val last = LastReadBook(
+            id = book.id,
+            title = book.title,
+            courseCode = book.courseCode,
+            page = page,
+            coverUrl = book.coverUrl
+        )
+        storage.saveLastReadBook(last)
+        _uiState.update { it.copy(lastReadBook = last) }
+    }
+
+    fun syncBookDwell(
+        book: BookItem,
+        page: Int,
+        chapterTitle: String?,
+        sectionTitle: String?,
+        totalPages: Int
+    ) {
+        telemetry.setBookContext(
+            bookId = book.id,
+            courseCode = book.courseCode,
+            currentPage = page,
+            chapterTitle = chapterTitle,
+            sectionTitle = sectionTitle,
+            totalPages = totalPages
+        )
     }
 
     fun toggleTheme() {
