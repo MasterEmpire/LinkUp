@@ -34,23 +34,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.PersonOff
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import com.linkup.app.ui.components.SleekModalDialog
+import com.linkup.app.ui.components.SleekPrimaryButton
+import com.linkup.app.ui.components.SleekSecondaryButton
+import com.linkup.app.ui.components.bounceClick
+import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.theme.LinkUpIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -604,9 +596,18 @@ fun ChatRoomScreen(
                         .padding(horizontal = 8.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(colors.bg.copy(alpha = 0.6f))
+                            .border(1.dp, colors.border, CircleShape)
+                            .bounceClick(onClick = onClose),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(LinkUpIcons.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary, modifier = Modifier.size(18.dp))
                     }
+                    Spacer(Modifier.width(6.dp))
 
                     Row(
                         modifier = Modifier
@@ -633,7 +634,7 @@ fun ChatRoomScreen(
                                         AsyncImage(model = groupAvatar, contentDescription = headerTitle, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                     } else {
                                         Icon(
-                                            imageVector = if (isClass) Icons.Rounded.School else Icons.Rounded.Layers,
+                                            imageVector = if (isClass) LinkUpIcons.GraduationCap else LinkUpIcons.Layers,
                                             contentDescription = null,
                                             tint = if (isClass) Color(0xFF60A5FA) else colors.accentTeal,
                                             modifier = Modifier.size(18.dp)
@@ -651,7 +652,7 @@ fun ChatRoomScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = if (isClass) Icons.Rounded.School else Icons.Rounded.Groups,
+                                        imageVector = if (isClass) LinkUpIcons.GraduationCap else LinkUpIcons.Users,
                                         contentDescription = null,
                                         tint = if (isClass) Color.White else Color.Black,
                                         modifier = Modifier.size(9.dp)
@@ -730,8 +731,16 @@ fun ChatRoomScreen(
                         }
                     }
 
-                    IconButton(onClick = { isSearchActive = true }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Rounded.Search, contentDescription = "Search", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(colors.bg.copy(alpha = 0.6f))
+                            .border(1.dp, colors.border, CircleShape)
+                            .bounceClick { isSearchActive = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(LinkUpIcons.Search, contentDescription = "Search", tint = colors.textPrimary, modifier = Modifier.size(17.dp))
                     }
 
                     val showLiveBtn = isGroup && (
@@ -739,18 +748,19 @@ fun ChatRoomScreen(
                             myRole == "owner" || myRole == "admin"
                         )
                     if (showLiveBtn) {
+                        Spacer(Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
-                                .padding(end = 6.dp)
+                                .padding(end = 4.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(colors.accentTeal.copy(alpha = 0.14f))
                                 .border(1.dp, colors.accentTeal.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                                .clickable {
+                                .bounceClick {
                                     Toast.makeText(context, "Live Audio Stage arrives in Connect Step 3!", Toast.LENGTH_SHORT).show()
                                 }
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .padding(horizontal = 8.dp, vertical = 7.dp)
                         ) {
-                            Icon(Icons.Rounded.Mic, contentDescription = "Live Stage", tint = colors.accentTeal, modifier = Modifier.size(17.dp))
+                            Icon(LinkUpIcons.Mic, contentDescription = "Live Stage", tint = colors.accentTeal, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -804,22 +814,24 @@ fun ChatRoomScreen(
                         )
                     }
                     if (myRole == "owner" || myRole == "admin") {
-                        IconButton(
-                            onClick = {
-                                val cid = activeConvId ?: return@IconButton
-                                scope.launch {
-                                    supabase.invokeSocialCore(
-                                        JSONObject()
-                                            .put("action", "pin_message")
-                                            .put("conversation_id", cid)
-                                            .put("pinned_message", JSONObject.NULL)
-                                    )
-                                    supabase.fetchGroupRow(cid)?.let { groupMetadata = it.metadata }
-                                }
-                            },
-                            modifier = Modifier.size(26.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .bounceClick {
+                                    val cid = activeConvId ?: return@bounceClick
+                                    scope.launch {
+                                        supabase.invokeSocialCore(
+                                            JSONObject()
+                                                .put("action", "pin_message")
+                                                .put("conversation_id", cid)
+                                                .put("pinned_message", JSONObject.NULL)
+                                        )
+                                        supabase.fetchGroupRow(cid)?.let { groupMetadata = it.metadata }
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Unpin", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                            Icon(LinkUpIcons.X, contentDescription = "Unpin", tint = colors.textSecondary, modifier = Modifier.size(15.dp))
                         }
                     }
                 }
@@ -886,7 +898,7 @@ fun ChatRoomScreen(
                                 verticalArrangement = Arrangement.Center,
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Icon(Icons.Rounded.Groups, contentDescription = null, tint = colors.textSecondary.copy(alpha = 0.4f), modifier = Modifier.size(48.dp))
+                                Icon(LinkUpIcons.Users, contentDescription = null, tint = colors.textSecondary.copy(alpha = 0.4f), modifier = Modifier.size(44.dp))
                                 Spacer(Modifier.height(10.dp))
                                 Text(
                                     text = if (isPreview && !isMember) {
@@ -1033,10 +1045,12 @@ fun ChatRoomScreen(
                         .navigationBarsPadding()
                         .padding(horizontal = 18.dp, vertical = 12.dp)
                 ) {
-                    Button(
+                    SleekPrimaryButton(
+                        text = t("connect_join_squad", "Join Squad"),
                         enabled = !isJoining && activeConvId != null,
+                        isLoading = isJoining,
                         onClick = {
-                            val cid = activeConvId ?: return@Button
+                            val cid = activeConvId ?: return@SleekPrimaryButton
                             isJoining = true
                             scope.launch {
                                 supabase.joinStudyGroup(cid, currentUser.id)
@@ -1052,13 +1066,8 @@ fun ChatRoomScreen(
                                 isJoining = false
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color.Black),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) {
-                        if (isJoining) CircularProgressIndicator(color = Color.Black, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        else Text(t("connect_join_squad", "Join Squad"), fontWeight = FontWeight.Bold)
-                    }
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             } else {
                 ChatInputDockBar(
@@ -1098,30 +1107,40 @@ fun ChatRoomScreen(
 
         // Kicked / Banned Overlay
         if (kickedNotice) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xEE0C0C0E))
+                    .background(Color(0xEE07080B))
                     .padding(28.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
+                contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.PersonOff, contentDescription = null, tint = colors.liveRed, modifier = Modifier.size(56.dp))
-                Spacer(Modifier.height(14.dp))
-                Text(t("connect_access_revoked_title", "Access Revoked"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = t("connect_access_revoked_desc", "You have been removed or banned from this group by an administrator."),
-                    color = Color(0xFFAAAAAA),
-                    fontSize = 13.5.sp,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(22.dp))
-                Button(
-                    onClick = onClose,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color.Black)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .sleekCard(
+                            shape = RoundedCornerShape(24.dp),
+                            containerColor = colors.surfaceElevated,
+                            accentGlow = colors.liveRed
+                        )
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(t("connect_return_to_hub", "Return to Hub"), fontWeight = FontWeight.Bold)
+                    Icon(LinkUpIcons.UserX, contentDescription = null, tint = colors.liveRed, modifier = Modifier.size(48.dp))
+                    Spacer(Modifier.height(14.dp))
+                    Text(t("connect_access_revoked_title", "Access Revoked"), color = colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = t("connect_access_revoked_desc", "You have been removed or banned from this group by an administrator."),
+                        color = colors.textSecondary,
+                        fontSize = 13.5.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(22.dp))
+                    SleekPrimaryButton(
+                        text = t("connect_return_to_hub", "Return to Hub"),
+                        onClick = onClose,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -1182,17 +1201,13 @@ fun ChatRoomScreen(
     }
 
     deleteConfirm?.let { (msg, isStopPoll) ->
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { deleteConfirm = null },
-            containerColor = colors.surface,
-            title = {
-                Text(
-                    text = if (isStopPoll) t("confirm_stop_poll_title", "Stop Poll") else t("confirm_delete_msg_title", "Delete Message"),
-                    color = colors.textPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
+            icon = if (isStopPoll) LinkUpIcons.StopCircle else LinkUpIcons.Trash2,
+            iconTint = if (isStopPoll) colors.warning else colors.liveRed,
+            eyebrow = "CONFIRM",
+            title = if (isStopPoll) t("confirm_stop_poll_title", "Stop Poll") else t("confirm_delete_msg_title", "Delete Message"),
+            body = {
                 Text(
                     text = if (isStopPoll) {
                         t("confirm_stop_poll_desc", "Are you sure you want to stop this poll? It will no longer accept votes.")
@@ -1200,11 +1215,16 @@ fun ChatRoomScreen(
                         t("confirm_delete_msg_desc", "Are you sure you want to permanently delete this message for everyone?")
                     },
                     color = colors.textSecondary,
-                    fontSize = 13.sp
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
+                    textAlign = TextAlign.Center
                 )
             },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = if (isStopPoll) t("confirm_stop_poll_btn", "Stop Poll") else t("confirm_delete_btn", "Delete"),
+                    containerColor = colors.liveRed,
+                    contentColor = Color.White,
                     onClick = {
                         deleteConfirm = null
                         scope.launch {
@@ -1225,46 +1245,49 @@ fun ChatRoomScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.liveRed, contentColor = Color.White)
-                ) {
-                    Text(if (isStopPoll) t("confirm_stop_poll_btn", "Stop Poll") else t("confirm_delete_btn", "Delete"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { deleteConfirm = null }) {
-                    Text(t("common_cancel", "Cancel"), color = colors.textSecondary)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SleekSecondaryButton(
+                    text = t("common_cancel", "Cancel"),
+                    contentColor = colors.textSecondary,
+                    onClick = { deleteConfirm = null },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
 
     bulkDownloadConfirm?.let { list ->
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { bulkDownloadConfirm = null },
-            containerColor = colors.surface,
-            title = { Text(t("confirm_bulk_dl_title", "Bulk Download"), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
-            text = {
+            icon = LinkUpIcons.Archive,
+            iconTint = colors.accentTeal,
+            eyebrow = "DOWNLOAD",
+            title = t("confirm_bulk_dl_title", "Bulk Download"),
+            body = {
                 Text(
                     text = t("confirm_bulk_dl_desc", "Download {count} files to your device?").replace("{count}", "${list.size}"),
                     color = colors.textSecondary,
-                    fontSize = 13.sp
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
+                    textAlign = TextAlign.Center
                 )
             },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = t("confirm_dl_all", "Download All"),
                     onClick = {
                         bulkDownloadConfirm = null
                         list.forEach { downloadFile(it) }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color.Black)
-                ) {
-                    Text(t("confirm_dl_all", "Download All"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { bulkDownloadConfirm = null }) {
-                    Text(t("common_cancel", "Cancel"), color = colors.textSecondary)
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SleekSecondaryButton(
+                    text = t("common_cancel", "Cancel"),
+                    contentColor = colors.textSecondary,
+                    onClick = { bulkDownloadConfirm = null },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
