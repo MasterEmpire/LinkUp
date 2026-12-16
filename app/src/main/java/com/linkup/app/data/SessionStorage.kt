@@ -98,6 +98,30 @@ class SessionStorage(context: Context) {
             null
         }
     }
+    fun getExamGradingMode(): String? = prefs.getString("linkup_exam_grading_mode", null)
+
+    fun setExamGradingMode(mode: String) {
+        prefs.edit().putString("linkup_exam_grading_mode", mode).apply()
+    }
+
+    fun saveExamsCatalog(exams: List<ExamItem>) {
+        prefs.edit()
+            .putString("linkup_exams_catalog_v1", json.encodeToString(exams))
+            .putLong("linkup_exams_catalog_ts", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun loadExamsCatalog(maxAgeMs: Long = 6 * 60 * 60 * 1000L): Pair<List<ExamItem>, Boolean> {
+        val raw = prefs.getString("linkup_exams_catalog_v1", null) ?: return emptyList<ExamItem>() to false
+        val ts = prefs.getLong("linkup_exams_catalog_ts", 0L)
+        return try {
+            val list = json.decodeFromString<List<ExamItem>>(raw)
+            val fresh = list.isNotEmpty() && (System.currentTimeMillis() - ts) < maxAgeMs
+            list to fresh
+        } catch (_: Exception) {
+            emptyList<ExamItem>() to false
+        }
+    }
 fun clearSession() {
         prefs.edit().remove("auth_session").apply()
     }
