@@ -21,19 +21,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.GpsFixed
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import com.linkup.app.ui.components.SleekBadge
+import com.linkup.app.ui.components.SleekModalDialog
+import com.linkup.app.ui.components.SleekPrimaryButton
+import com.linkup.app.ui.components.bounceClick
+import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.theme.LinkUpIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -103,16 +99,24 @@ fun FlashcardPavilionScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.surface)
+                    .background(colors.surfaceElevated)
                     .border(0.5.dp, colors.border)
                     .statusBarsPadding()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary)
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(colors.bg.copy(alpha = 0.6f))
+                        .border(1.dp, colors.border, CircleShape)
+                        .bounceClick(onClick = onClose),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(LinkUpIcons.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary, modifier = Modifier.size(18.dp))
                 }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(12.dp))
                 Text(
                     text = t("flashcards_title", "Flashcard Decks"),
                     color = colors.textPrimary,
@@ -142,12 +146,15 @@ fun FlashcardPavilionScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                Brush.linearGradient(listOf(mvRed.copy(alpha = 0.12f), colors.surface))
+                            .sleekCard(
+                                shape = RoundedCornerShape(22.dp),
+                                containerColor = colors.surfaceElevated,
+                                accentGlow = mvRed
                             )
-                            .border(1.dp, mvRed.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-                            .clickable(enabled = openingDeckId == null) {
+                            .background(
+                                Brush.linearGradient(listOf(mvRed.copy(alpha = 0.10f), Color.Transparent))
+                            )
+                            .bounceClick(enabled = openingDeckId == null) {
                                 openingDeckId = "vault"
                                 scope.launch {
                                     supabase.fetchMistakeFlashcardsCount()
@@ -179,7 +186,7 @@ fun FlashcardPavilionScreen(
                             if (openingDeckId == "vault") {
                                 CircularProgressIndicator(color = mvRed, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                             } else {
-                                Icon(Icons.Rounded.GpsFixed, contentDescription = null, tint = mvRed, modifier = Modifier.size(22.dp))
+                                Icon(LinkUpIcons.Target, contentDescription = null, tint = mvRed, modifier = Modifier.size(21.dp))
                             }
                         }
                         Spacer(Modifier.width(14.dp))
@@ -246,7 +253,7 @@ fun FlashcardPavilionScreen(
                                 modifier = Modifier.fillMaxWidth().padding(32.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Icon(Icons.Rounded.Layers, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(36.dp))
+                                Icon(LinkUpIcons.Layers, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(34.dp))
                                 Spacer(Modifier.height(10.dp))
                                 Text(
                                     text = t("ac_no_decks_yet", "No course flashcard decks available yet.\nDecks will appear here as textbook sections are processed."),
@@ -272,10 +279,8 @@ fun FlashcardPavilionScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(colors.surface)
-                                    .border(1.dp, colors.border, RoundedCornerShape(18.dp))
-                                    .clickable(enabled = openingDeckId == null) {
+                                    .sleekCard(shape = RoundedCornerShape(20.dp), containerColor = colors.surfaceElevated)
+                                    .bounceClick(enabled = openingDeckId == null) {
                                         openingDeckId = deck.courseCode
                                         scope.launch {
                                             supabase.fetchCourseFlashcardsCount(deck.courseCode)
@@ -326,7 +331,7 @@ fun FlashcardPavilionScreen(
                                         if (openingDeckId == deck.courseCode) {
                                             CircularProgressIndicator(color = colors.accentTeal, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                                         } else {
-                                            Icon(Icons.Rounded.Bolt, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(22.dp))
+                                            Icon(LinkUpIcons.Zap, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(20.dp))
                                         }
                                     }
                                     Spacer(Modifier.width(12.dp))
@@ -392,27 +397,21 @@ fun FlashcardPavilionScreen(
     }
 
     notice?.let { (title, msg) ->
-        AlertDialog(
+        SleekModalDialog(
             onDismissRequest = { notice = null },
-            containerColor = colors.surface,
-            icon = {
-                Box(
-                    modifier = Modifier.size(46.dp).clip(CircleShape).background(colors.accentTeal.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Info, contentDescription = null, tint = colors.accentTeal)
-                }
+            icon = LinkUpIcons.Info,
+            iconTint = colors.accentTeal,
+            eyebrow = "NOTICE",
+            title = title,
+            body = {
+                Text(msg, color = colors.textSecondary, fontSize = 13.5.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
             },
-            title = { Text(title, color = colors.textPrimary, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) },
-            text = { Text(msg, color = colors.textSecondary, fontSize = 13.sp, textAlign = TextAlign.Center) },
-            confirmButton = {
-                Button(
+            actions = {
+                SleekPrimaryButton(
+                    text = t("common_ok", "Okay"),
                     onClick = { notice = null },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentTeal, contentColor = Color(0xFF0C0C0C)),
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(t("common_ok", "Okay"), fontWeight = FontWeight.Bold)
-                }
+                )
             }
         )
     }
