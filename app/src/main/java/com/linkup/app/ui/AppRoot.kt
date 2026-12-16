@@ -58,6 +58,7 @@ import com.linkup.app.ui.screens.HomeScreen
 import com.linkup.app.ui.screens.ModulePlaceholderScreen
 import com.linkup.app.ui.screens.ProfileShellScreen
 import com.linkup.app.ui.screens.QuickAuthScreen
+import com.linkup.app.ui.reader.BookReaderScreen
 import com.linkup.app.ui.screens.StudyScreen
 import com.linkup.app.ui.theme.LinkUpTheme
 
@@ -165,7 +166,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                         Toast.makeText(context, "Miron AI Chat arrives next", Toast.LENGTH_SHORT).show()
                                     },
                                     onOpenBook = { book, page ->
-                                        Toast.makeText(context, "Opening ${book.title} (p. $page) — Book Reader is Step 2!", Toast.LENGTH_SHORT).show()
+                                        vm.openBook(book, page)
                                     },
                                     onOpenExams = {
                                         Toast.makeText(context, "Exam Pavilion is Step 3!", Toast.LENGTH_SHORT).show()
@@ -196,6 +197,20 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                         }
                     }
                 }
+            }
+
+            // Fullscreen Native Book Reader Overlay
+            state.activeBook?.let { openedBook ->
+                BookReaderScreen(
+                    book = openedBook,
+                    initialPage = state.activeBookInitialPage,
+                    isPro = state.userProfile?.isPro == true,
+                    supabase = vm.supabase,
+                    t = t,
+                    onProgressDwell = vm::syncBookDwell,
+                    onPageUpdated = vm::updateLastReadPage,
+                    onClose = vm::closeBook
+                )
             }
 
             // Global Floating Offline / Connection Restored Banner
