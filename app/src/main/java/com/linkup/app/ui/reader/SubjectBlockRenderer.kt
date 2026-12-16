@@ -71,7 +71,7 @@ internal object SubjectBlockRenderer {
                 val hM = Regex("""\bheight\s*=\s*["']?([0-9.]+)""", RegexOption.IGNORE_CASE).find(norm)
                 if (wM != null && hM != null) {
                     rawW = wM.groupValues[1].toDoubleOrNull() ?: 600.0
-                    norm = norm.replaceFirst(Regex("""<svg\b""", RegexOption.IGNORE_CASE), """<svg viewBox="0 0 ${wM.groupValues[1]} ${hM.groupValues[1]}"""")
+                    norm = Regex("""<svg\b""", RegexOption.IGNORE_CASE).replaceFirst(norm, """<svg viewBox="0 0 ${wM.groupValues[1]} ${hM.groupValues[1]}" """)
                 }
             }
             val maxW = when {
@@ -80,11 +80,12 @@ internal object SubjectBlockRenderer {
                 rawW <= 480 -> 540
                 else -> 645
             }
-            norm = Regex("""<svg\b([^>]*)>""", RegexOption.IGNORE_CASE).replaceFirst(norm) { m ->
-                val cleanedAttrs = m.groupValues[1]
+            val svgOpenMatch = Regex("""<svg\b([^>]*)>""", RegexOption.IGNORE_CASE).find(norm)
+            if (svgOpenMatch != null) {
+                val cleanedAttrs = svgOpenMatch.groupValues[1]
                     .replace(Regex("""\bwidth\s*=\s*["'][^"']*["']""", RegexOption.IGNORE_CASE), "")
                     .replace(Regex("""\bheight\s*=\s*["'][^"']*["']""", RegexOption.IGNORE_CASE), "")
-                """<svg width="100%" $cleanedAttrs>"""
+                norm = norm.replaceRange(svgOpenMatch.range, """<svg width="100%" $cleanedAttrs>""")
             }
             return """<div class="book-graphic-svg-wrap $cls" style="width:100%;max-width:${maxW}px;margin:0 auto;display:flex;justify-content:center;align-items:center;$extraStyle">$norm</div>"""
         }
@@ -507,7 +508,7 @@ internal object SubjectBlockRenderer {
                     val qTxt = qObj?.optString("text", qObj.optString("question", "")) ?: qs.optString(i, "")
                     val trimmed = qTxt.trim()
                     if (Regex("""^HEADER\s*:""", RegexOption.IGNORE_CASE).containsMatchIn(trimmed)) {
-                        append("""<div class="glaf-exercise-sub">${fmt(trimmed.replaceFirst(Regex("""^HEADER\s*:\s*""", RegexOption.IGNORE_CASE), ""))}</div>""")
+                        append("""<div class="glaf-exercise-sub">${fmt(Regex("""^HEADER\s*:\s*""", RegexOption.IGNORE_CASE).replaceFirst(trimmed, ""))}</div>""")
                         continue
                     }
                     qNum++
@@ -1697,7 +1698,7 @@ internal object SubjectBlockRenderer {
     // 15. MATHEMATICS (MATH 1011 & MATH 1012)
     // -------------------------------------------------------------------------
     private fun renderMath(b: JSONObject, bType: String, styleAttr: String, customCls: String, bookTitle: String, aiBtn: String): String? {
-        val t = bType.replaceFirst(Regex("""^(math1011|math1012|maths|math)-"""), "")
+        val t = Regex("""^(math1011|math1012|maths|math)-""").replaceFirst(bType, "")
         if (t == "chapter-header" || t == "unit-header") {
             val num = b.optString("number", "")
             return """<div class="math-chapter-title $customCls"$styleAttr>${if (num.isNotBlank()) "CHAPTER $num<br />" else ""}${fmt(b.optString("title", b.optString("body", "")))}$aiBtn</div>"""
