@@ -23,27 +23,16 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
+import com.linkup.app.ui.components.SleekBadge
+import com.linkup.app.ui.components.SleekSecondaryButton
+import com.linkup.app.ui.components.bounceClick
+import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.theme.LinkUpIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -193,18 +182,26 @@ fun ExamPavilionScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(colors.surface)
+                        .background(colors.surfaceElevated)
                         .border(0.5.dp, colors.border)
                         .statusBarsPadding()
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary)
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(colors.bg.copy(alpha = 0.6f))
+                                .border(1.dp, colors.border, CircleShape)
+                                .bounceClick(onClick = onClose),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(LinkUpIcons.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary, modifier = Modifier.size(18.dp))
                         }
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
                                 text = t("exam_pavilion", "Exam Pavilion"),
@@ -234,7 +231,7 @@ fun ExamPavilionScreen(
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.Star, contentDescription = null, tint = Color(0xFFF1C40F), modifier = Modifier.size(13.dp))
+                            Icon(LinkUpIcons.Star, contentDescription = null, tint = Color(0xFFF1C40F), modifier = Modifier.size(12.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = homeUniversity.name.split(" ").first(),
@@ -251,13 +248,11 @@ fun ExamPavilionScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(colors.surface)
-                        .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .sleekCard(shape = RoundedCornerShape(99.dp), containerColor = colors.surfaceElevated)
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                    Icon(LinkUpIcons.Search, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(10.dp))
                     Box(modifier = Modifier.weight(1f)) {
                         if (searchQuery.isEmpty()) {
@@ -278,10 +273,10 @@ fun ExamPavilionScreen(
                     }
                     if (searchQuery.isNotEmpty()) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = LinkUpIcons.X,
                             contentDescription = "Clear",
                             tint = colors.textSecondary,
-                            modifier = Modifier.size(18.dp).clickable { searchQuery = "" }
+                            modifier = Modifier.size(16.dp).clickable { searchQuery = "" }
                         )
                     }
                 }
@@ -299,7 +294,7 @@ fun ExamPavilionScreen(
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(40.dp))
+                            Icon(LinkUpIcons.BookOpen, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(36.dp))
                             Spacer(Modifier.height(10.dp))
                             Text(t("exam_no_courses_found", "No Courses Found"), color = colors.textPrimary, fontWeight = FontWeight.Bold)
                             Text(
@@ -321,10 +316,12 @@ fun ExamPavilionScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(140.dp)
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(colors.surface)
-                                        .border(1.dp, colors.border, RoundedCornerShape(20.dp))
-                                        .clickable {
+                                        .sleekCard(
+                                            shape = RoundedCornerShape(22.dp),
+                                            containerColor = colors.surfaceElevated,
+                                            accentGlow = if (hub.myCampusCount > 0) colors.linkoinGold else null
+                                        )
+                                        .bounceClick {
                                             selectedSubjectCode = hub.code
                                             termFilter = "all"
                                             campusScope = if (homeUniversityId != null && hub.myCampusCount > 0) "my_campus" else "all"
@@ -364,7 +361,7 @@ fun ExamPavilionScreen(
                                                     .background(colors.accentTeal.copy(alpha = 0.16f)),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(20.dp))
+                                                Icon(LinkUpIcons.BookOpen, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(18.dp))
                                             }
                                             Text(
                                                 text = hub.code,
@@ -412,7 +409,7 @@ fun ExamPavilionScreen(
                                                         .padding(horizontal = 8.dp, vertical = 2.dp)
                                                 )
                                             } else {
-                                                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(16.dp))
+                                                Icon(LinkUpIcons.ArrowRight, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(16.dp))
                                             }
                                         }
                                     }
@@ -483,8 +480,16 @@ fun ExamPavilionScreen(
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { selectedSubjectCode = null }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(colors.bg.copy(alpha = 0.6f))
+                            .border(1.dp, colors.border, CircleShape)
+                            .bounceClick { selectedSubjectCode = null },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(LinkUpIcons.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary, modifier = Modifier.size(18.dp))
                     }
                     Text(
                         text = selectedSubject.name,
@@ -517,7 +522,7 @@ fun ExamPavilionScreen(
                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(14.dp))
+                            Icon(LinkUpIcons.BookOpen, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(5.dp))
                             Text(t("reader_book", "Book"), color = colors.accentTeal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
@@ -594,11 +599,12 @@ fun ExamPavilionScreen(
                         )
                         if (campusScope == "my_campus") {
                             Spacer(Modifier.height(14.dp))
-                            OutlinedButton(onClick = { campusScope = "other_campuses" }) {
-                                Icon(Icons.Rounded.Public, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(t("exam_switch_scope", "View Other Campuses"), color = colors.accentTeal)
-                            }
+                            SleekSecondaryButton(
+                                text = t("exam_switch_scope", "View Other Campuses"),
+                                leadingIcon = LinkUpIcons.Globe,
+                                contentColor = colors.accentTeal,
+                                onClick = { campusScope = "other_campuses" }
+                            )
                         }
                     }
                 } else {
@@ -635,10 +641,10 @@ fun ExamPavilionScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = if (group.isHome) Icons.Rounded.Star else Icons.Rounded.AccountBalance,
+                                            imageVector = if (group.isHome) LinkUpIcons.Star else LinkUpIcons.Landmark,
                                             contentDescription = null,
                                             tint = if (group.isHome) Color(0xFFF1C40F) else colors.accentTeal,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(19.dp)
                                         )
                                     }
                                     Spacer(Modifier.width(12.dp))
@@ -675,9 +681,10 @@ fun ExamPavilionScreen(
                                         Text(pCnt, color = colors.textSecondary, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                                     }
                                     Icon(
-                                        imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                        imageVector = if (isExpanded) LinkUpIcons.ChevronUp else LinkUpIcons.ChevronDown,
                                         contentDescription = null,
-                                        tint = colors.textSecondary
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
 
@@ -703,10 +710,8 @@ fun ExamPavilionScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(14.dp))
-                                                    .background(colors.surface)
-                                                    .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-                                                    .clickable {
+                                                    .sleekCard(shape = RoundedCornerShape(16.dp), containerColor = colors.surfaceElevated)
+                                                    .bounceClick {
                                                         if (isLocked) {
                                                             Toast.makeText(context, "LinkUp Gold unlocks all Pro Exam Archives!", Toast.LENGTH_SHORT).show()
                                                         } else {
@@ -718,16 +723,16 @@ fun ExamPavilionScreen(
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(34.dp)
-                                                        .clip(RoundedCornerShape(9.dp))
+                                                        .size(36.dp)
+                                                        .clip(RoundedCornerShape(10.dp))
                                                         .background(accent.copy(alpha = 0.14f)),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Icon(
-                                                        imageVector = if (isLocked) Icons.Rounded.WorkspacePremium else Icons.Rounded.Description,
+                                                        imageVector = if (isLocked) LinkUpIcons.Award else LinkUpIcons.FileText,
                                                         contentDescription = null,
                                                         tint = accent,
-                                                        modifier = Modifier.size(18.dp)
+                                                        modifier = Modifier.size(17.dp)
                                                     )
                                                 }
                                                 Spacer(Modifier.width(10.dp))
@@ -745,7 +750,7 @@ fun ExamPavilionScreen(
                                                             Text(exam.date, color = colors.textSecondary, fontSize = 11.sp)
                                                             Spacer(Modifier.width(8.dp))
                                                         }
-                                                        Icon(Icons.Rounded.Schedule, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(11.dp))
+                                                        Icon(LinkUpIcons.Clock, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(11.dp))
                                                         Spacer(Modifier.width(3.dp))
                                                         Text("${exam.timeAllowedMinutes ?: 60}m", color = colors.textSecondary, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                                                     }
@@ -753,15 +758,15 @@ fun ExamPavilionScreen(
                                                 Spacer(Modifier.width(8.dp))
                                                 Row(
                                                     modifier = Modifier
-                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clip(RoundedCornerShape(10.dp))
                                                         .background(if (isLocked) accent.copy(alpha = 0.16f) else colors.accentTeal)
-                                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                        .padding(horizontal = 10.dp, vertical = 7.dp),
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     Icon(
-                                                        imageVector = if (isLocked) Icons.Rounded.WorkspacePremium else Icons.Rounded.Bolt,
+                                                        imageVector = if (isLocked) LinkUpIcons.Award else LinkUpIcons.Zap,
                                                         contentDescription = null,
-                                                        tint = if (isLocked) accent else Color(0xFF0C0C0C),
+                                                        tint = if (isLocked) accent else Color(0xFF06090B),
                                                         modifier = Modifier.size(13.dp)
                                                     )
                                                     Spacer(Modifier.width(4.dp))
@@ -815,7 +820,7 @@ private fun ScopeChip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (isStar) {
-            Icon(Icons.Rounded.Star, contentDescription = null, tint = Color(0xFFF1C40F), modifier = Modifier.size(13.dp))
+            Icon(LinkUpIcons.Star, contentDescription = null, tint = Color(0xFFF1C40F), modifier = Modifier.size(12.dp))
             Spacer(Modifier.width(5.dp))
         }
         Text(
