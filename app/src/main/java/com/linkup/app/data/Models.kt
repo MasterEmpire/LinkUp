@@ -93,3 +93,48 @@ enum class AppTab(val id: String) {
     CONNECT("connect"),
     PROFILE("profile")
 }
+@Serializable
+data class BookItem(
+    val id: String,
+    val title: String = "",
+    @SerialName("course_code") val courseCode: String? = null,
+    @SerialName("cover_url") val coverUrl: String? = null,
+    val icon: String? = null,
+    @SerialName("friendly_name") val friendlyName: String? = null,
+    val category: String? = null,
+    @SerialName("is_published") val isPublished: Boolean = true,
+    val isExamTrigger: Boolean = false,
+    val isFlashcardTrigger: Boolean = false
+)
+
+@Serializable
+data class UniversityItem(
+    val id: String,
+    val name: String = "",
+    @SerialName("short_name") val shortName: String? = null,
+    val icon: String? = null
+)
+
+@Serializable
+data class BookListResponse(
+    val books: List<BookItem> = emptyList()
+)
+
+@Serializable
+data class UniversityListResponse(
+    val universities: List<UniversityItem> = emptyList()
+)
+
+@Serializable
+data class LastReadBook(
+    val id: String,
+    val title: String,
+    @SerialName("course_code") val courseCode: String? = null,
+    val page: Int = 1,
+    @SerialName("cover_url") val coverUrl: String? = null
+)
+
+@Serializable
+data class FlashcardDeckStats(
+    @SerialName("mistakes_due") val mistakesDue: Int = 0
+)
