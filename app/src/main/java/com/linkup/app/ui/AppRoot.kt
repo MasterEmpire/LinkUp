@@ -59,6 +59,8 @@ import com.linkup.app.ui.screens.ModulePlaceholderScreen
 import com.linkup.app.ui.screens.ProfileShellScreen
 import com.linkup.app.ui.screens.QuickAuthScreen
 import com.linkup.app.ui.exams.ExamPavilionScreen
+import com.linkup.app.ui.flashcards.FlashcardPavilionScreen
+import com.linkup.app.ui.math.MathVisualizerScreen
 import com.linkup.app.ui.reader.BookReaderScreen
 import com.linkup.app.ui.screens.StudyScreen
 import com.linkup.app.ui.theme.LinkUpTheme
@@ -173,10 +175,10 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                         vm.openExamPavilion()
                                     },
                                     onOpenFlashcards = {
-                                        Toast.makeText(context, "Flashcard Arena is Step 4!", Toast.LENGTH_SHORT).show()
+                                        vm.openFlashcards()
                                     },
                                     onOpenMathVisualizer = {
-                                        Toast.makeText(context, "Math Canvas is Step 4!", Toast.LENGTH_SHORT).show()
+                                        vm.openMathVisualizer()
                                     },
                                     onShowToast = { msg ->
                                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -198,6 +200,23 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                         }
                     }
                 }
+            }
+
+            // Fullscreen Native Math Step Visualizer Overlay
+            if (state.isMathVisualizerOpen) {
+                MathVisualizerScreen(onClose = vm::closeMathVisualizer)
+            }
+
+            // Fullscreen Native Flashcards Pavilion Overlay
+            if (state.isFlashcardsOpen) {
+                FlashcardPavilionScreen(
+                    books = state.books,
+                    isProUser = state.userProfile?.isPro == true,
+                    supabase = vm.supabase,
+                    storage = vm.storage,
+                    t = t,
+                    onClose = vm::closeFlashcards
+                )
             }
 
             // Fullscreen Native Exam Pavilion Overlay
