@@ -474,7 +474,7 @@ fun BookReaderScreen(
                 }
 
                 // Floating Exam Questions Pill (when current page has mapped questions in Book mode)
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = viewMode == "text" && currentPageQuestions.isNotEmpty() && selectedText.isBlank(),
                     enter = fadeIn(),
                     exit = fadeOut(),
@@ -504,7 +504,7 @@ fun BookReaderScreen(
                 }
 
                 // Floating Text Selection Menu (Ask Miron | Copy | Share)
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = viewMode == "text" && selectedText.isNotBlank(),
                     enter = fadeIn(),
                     exit = fadeOut(),
