@@ -210,6 +210,8 @@ object BookHtmlBuilder {
     fun escAttr(s: String): String =
         s.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
 
+    private fun fmt(s: String?): String = formatInlineText(s)
+
     private fun buildStyleAttr(b: JSONObject): String {
         val st = b.optJSONObject("style") ?: return ""
         val parts = mutableListOf<String>()
@@ -218,7 +220,8 @@ object BookHtmlBuilder {
         if (color.isNotBlank() && color !in darkSet) {
             parts.add("color:${st.optString("color")}")
         }
-        st.optString("align", "").takeIf { it.isNotBlank() }?.let { align ->
+        val align = st.optString("align", "")
+        if (align.isNotBlank()) {
             parts.add("text-align:$align")
             if (align == "center") { parts.add("margin-left:auto"); parts.add("margin-right:auto") }
             else if (align == "right") { parts.add("margin-left:auto"); parts.add("margin-right:0") }
@@ -307,8 +310,11 @@ object BookHtmlBuilder {
                     append("""<div class="$prefix-cover-authors $prefix-cover-authors-box"><ul class="$prefix-cover-authors-list">""")
                     for (i in 0 until authorsArr.length()) append("<li>${fmt(authorsArr.optString(i, ""))}</li>")
                     append("</ul></div>")
-                } else b.optString("authors", "").takeIf { it.isNotBlank() }?.let {
-                    append("""<div class="$prefix-cover-authors">${fmt(it)}</div>""")
+                } else {
+                    val authStr = b.optString("authors", "")
+                    if (authStr.isNotBlank()) {
+                        append("""<div class="$prefix-cover-authors">${fmt(authStr)}</div>""")
+                    }
                 }
                 b.optString("location", "").takeIf { it.isNotBlank() }?.let { append("""<div class="$prefix-cover-location">${fmt(it)}</div>""") }
                 b.optString("date", "").takeIf { it.isNotBlank() }?.let { append("""<div class="$prefix-cover-date">${fmt(it)}</div>""") }
