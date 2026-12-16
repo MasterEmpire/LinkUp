@@ -231,6 +231,143 @@ class SupabaseClient(private val storage: SessionStorage) {
         rpcRaw("get_flashcard_deck_stats").mapCatching { body ->
             json.decodeFromString<FlashcardDeckStats>(body).mistakesDue
         }.getOrDefault(0)
+    suspend fun fetchBookPagesRaw(bookId: String): Result<String> =
+        invokeEdgeFunction(
+            "book-reader",
+            JSONObject().put("action", "get_book_pages").put("book_id", bookId)
+        )
+
+    suspend fun fetchBookMappedQuestionsRaw(bookId: String): Result<String> =
+        invokeEdgeFunction(
+            "book-reader",
+            JSONObject().put("action", "get_book_mapped_questions").put("book_id", bookId)
+        )
+
+    suspend fun submitQuestionAttempt(
+        questionId: String,
+        userAnswerJson: Any?,
+        sourceType: String,
+        sourceId: String,
+        topicTag: String,
+        courseCode: String
+    ): Result<JSONObject> {
+        val params = JSONObject()
+            .put("p_question_id", questionId)
+            .put("p_user_answer", userAnswerJson ?: JSONObject.NULL)
+            .put("p_source_type", sourceType)
+            .put("p_source_id", sourceId)
+            .put("p_topic_tag", topicTag)
+            .put("p_course_code", courseCode)
+        return rpcRaw("submit_question_attempt", params).mapCatching { JSONObject(it) }
+    }
+
+    suspend fun submitQuestionReport(
+        questionId: String,
+        source: String,
+        reportText: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        executeAuthed { token ->
+            val body = JSONObject()
+                .put("question_id", questionId)
+                .put("source", source)
+                .put("report_text", reportText)
+                .toString()
+            val req = baseHeaders(token)
+                .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/question_reports")
+                .post(body.toRequestBody(jsonMedia))
+                .build()
+            http.newCall(req).execute().use { res ->
+                if (res.code == 401) throw UnauthorizedException()
+                if (!res.isSuccessful) throw IllegalStateException("Report failed (${res.code})")
+            }
+        }
+    }
+
+    suspend fun fetchVisualNotebookSheets(courseCode: String, language: String = "am"): Result<List<VisualSheet>> {
+        val params = JSONObject()
+            .put("p_course_code", courseCode)
+            .put("p_language", language)
+        return rpcRaw("get_visual_notebook_sheets", params).mapCatching { body ->
+            json.decodeFromString<List<VisualSheet>>(body)
+        }
+    }
+
+    suspend fun getCourseNoteRequestStatus(courseCode: String, language: String = "am"): NoteRequestStatus {
+        val params = JSONObject()
+            .put("p_course_code", courseCode)
+            .put("p_language", language)
+        return rpcRaw("get_course_note_request_status", params).mapCatching { body ->
+            json.decodeFromString<NoteRequestStatus>(body)
+        }.getOrDefault(NoteRequestStatus())
+    }
+
+    suspend fun toggleCourseNoteRequest(courseCode: String, language: String = "am"): Result<NoteRequestStatus> {
+        val params = JSONObject()
+            .put("p_course_code", courseCode)
+            .put("p_language", language)
+        return rpcRaw("toggle_course_note_request", params).mapCatching { body ->
+            json.decodeFromString<NoteRequestStatus>(body)
+        }
+    }
+
+    suspend fun streamMironPassage(
+        payload: JSONObject,
+        onChunk: (String) -> Unit,
+        onDone: () -> Unit,
+        onError: (String) -> Unit
+    ) = withContext(Dispatchers.IO) {
+        val session = getValidSession()
+        if (session == null) {
+            onError("Authentication required.")
+            return@withContext
+        }
+        try {
+            val req = baseHeaders(session.accessToken)
+                .url(LinkUpConfig.MIRON_ENDPOINT)
+                .post(payload.toString().toRequestBody(jsonMedia))
+                .build()
+            http.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) {
+                    val msg = when (res.code) {
+                        402 -> "You've run out of LinkUp Credits. Upgrade to LinkUp Gold for unlimited Miron AI."
+                        429, 503 -> "Miron is experiencing high campus traffic. Please tap retry in a moment."
+                        else -> "Miron is momentarily busy. Please try again."
+                    }
+                    onError(msg)
+                    return@withContext
+                }
+                val source = res.body?.source() ?: run {
+                    onError("Empty stream response.")
+                    return@withContext
+                }
+                while (!source.exhausted()) {
+                    val line = source.readUtf8Line() ?: break
+                    val trimmed = line.trim()
+                    if (!trimmed.startsWith("data:")) continue
+                    val jsonStr = trimmed.removePrefix("data:").trim()
+                    if (jsonStr.isEmpty()) continue
+                    try {
+                        val evt = JSONObject(jsonStr)
+                        when (evt.optString("type")) {
+                            "chunk" -> onChunk(evt.optString("delta", ""))
+                            "done" -> {
+                                onDone()
+                                return@withContext
+                            }
+                            "error" -> {
+                                onError(evt.optString("message", "Miron stream error"))
+                                return@withContext
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+                onDone()
+            }
+        } catch (e: Exception) {
+            onError(e.message ?: "Connection failed.")
+        }
+    }
 
     private suspend fun <T> executeAuthed(block: (token: String) -> T): Result<T> {
         val session = getValidSession()
