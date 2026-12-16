@@ -42,30 +42,14 @@ jobs:
           # 2. Zipalign
           $BUILD_TOOLS_DIR/zipalign -v 4 "$UNSIGNED_APK" app/build/outputs/apk/release/linkup-aligned.apk
 
-          # 3. Sign with org keystore if secrets exist, otherwise sign with temporary dev keystore
-          if [ -n "$SIGNING_KEY" ]; then
-            echo "$SIGNING_KEY" | base64 -di > app/release.jks
-            $BUILD_TOOLS_DIR/apksigner sign --ks app/release.jks \
-              --ks-pass pass:"$KEY_STORE_PASSWORD" \
-              --ks-key-alias "$ALIAS" \
-              --key-pass pass:"$KEY_PASSWORD" \
-              --out app/build/outputs/apk/release/linkup-release.apk \
-              app/build/outputs/apk/release/linkup-aligned.apk
-          else
-            echo "::warning::SIGNING_KEY secret is empty for MasterEmpire/LinkUp. Using temporary dev keystore. Grant org secret access to MasterEmpire/LinkUp for official signatures."
-            keytool -genkeypair -v \
-              -keystore app/dev-release.jks \
-              -storepass android -keypass android \
-              -alias linkup_dev \
-              -keyalg RSA -keysize 2048 -validity 3650 \
-              -dname "CN=LinkUp Dev,O=LinkUp,C=ET"
-            $BUILD_TOOLS_DIR/apksigner sign --ks app/dev-release.jks \
-              --ks-pass pass:android \
-              --ks-key-alias linkup_dev \
-              --key-pass pass:android \
-              --out app/build/outputs/apk/release/linkup-release.apk \
-              app/build/outputs/apk/release/linkup-aligned.apk
-          fi
+          # 3. Decode Keystore & Sign
+          echo "$SIGNING_KEY" | base64 -di > app/release.jks
+          $BUILD_TOOLS_DIR/apksigner sign --ks app/release.jks \
+            --ks-pass pass:"$KEY_STORE_PASSWORD" \
+            --ks-key-alias "$ALIAS" \
+            --key-pass pass:"$KEY_PASSWORD" \
+            --out app/build/outputs/apk/release/linkup-release.apk \
+            app/build/outputs/apk/release/linkup-aligned.apk
 
       - name: Upload Signed APK
         uses: actions/upload-artifact@v4
