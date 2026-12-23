@@ -69,7 +69,8 @@ fun ProfileScreen(
     onOpenAppearance: () -> Unit,
     onOpenSupport: () -> Unit,
     onOpenPremium: () -> Unit,
-    onWave2Toast: (String) -> Unit,
+    onOpenObservatory: () -> Unit,
+    onOpenMissionControl: () -> Unit,
     onSignOut: () -> Unit
 ) {
     val colors = LinkUpTheme.colors
@@ -346,7 +347,7 @@ fun ProfileScreen(
                             iconTint = colors.accentTeal,
                             borderTint = colors.accentTeal.copy(alpha = 0.38f),
                             text = ptsText,
-                            onClick = { onWave2Toast(t("study_analytics", "Study Analytics")) }
+                            onClick = onOpenObservatory
                         )
                     }
                 }
@@ -367,7 +368,7 @@ fun ProfileScreen(
                 subtitle = t("study_analytics_desc", "View your study stats and global rank"),
                 borderGradient = listOf(colors.accentTeal.copy(alpha = 0.55f), colors.purpleGlow.copy(alpha = 0.35f)),
                 containerBrush = null,
-                onClick = { onWave2Toast(t("study_analytics", "Study Analytics")) }
+                onClick = onOpenObservatory
             )
 
             PortalCard(
@@ -377,7 +378,7 @@ fun ProfileScreen(
                 subtitle = t("tasks_rewards_desc", "Complete daily tasks to earn Credits"),
                 borderGradient = listOf(colors.linkoinGold.copy(alpha = 0.6f), Color(0xFFE67E22).copy(alpha = 0.35f)),
                 containerBrush = null,
-                onClick = { onWave2Toast(t("tasks_rewards", "Tasks & Rewards")) }
+                onClick = onOpenMissionControl
             )
 
             val premiumBrush = if (colors.isDark) {
