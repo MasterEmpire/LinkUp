@@ -84,6 +84,7 @@ import com.adamglin.phosphoricons.fill.GraduationCap
 import com.adamglin.phosphoricons.fill.Hourglass
 import com.adamglin.phosphoricons.fill.Info
 import com.adamglin.phosphoricons.fill.Key
+import com.adamglin.phosphoricons.fill.Lightbulb
 import com.adamglin.phosphoricons.fill.Lightning
 import com.adamglin.phosphoricons.fill.Lock
 import com.adamglin.phosphoricons.fill.Medal
@@ -172,6 +173,7 @@ object LinkUpIcons {
     val List: ImageVector get() = PhosphorIcons.Bold.List
     val Landmark: ImageVector get() = PhosphorIcons.Fill.Bank
     val Zap: ImageVector get() = PhosphorIcons.Fill.Lightning
+    val Lightbulb: ImageVector get() = PhosphorIcons.Fill.Lightbulb
     val Star: ImageVector get() = PhosphorIcons.Fill.Star
     val Flag: ImageVector get() = PhosphorIcons.Fill.Flag
     val CheckCircle: ImageVector get() = PhosphorIcons.Fill.CheckCircle
