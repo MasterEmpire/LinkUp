@@ -1201,6 +1201,198 @@ class SupabaseClient(private val storage: SessionStorage) {
                 ""
             }
         }
+    suspend fun fetchMironThreads(userId: String): Result<List<MironThread>> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/miron_threads?user_id=eq.$userId&select=*&order=is_pinned.desc,last_message_at.desc")
+                    .get()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Threads fetch failed (${res.code})")
+                    json.decodeFromString<List<MironThread>>(body)
+                }
+            }
+        }
+
+    suspend fun createMironThread(
+        userId: String,
+        title: String,
+        courseCode: String? = null,
+        contextPassage: String? = null
+    ): Result<MironThread> = withContext(Dispatchers.IO) {
+        executeAuthed { token ->
+            val payload = JSONObject()
+                .put("user_id", userId)
+                .put("title", title)
+                .put("course_code", courseCode ?: JSONObject.NULL)
+                .put("context_passage", contextPassage ?: JSONObject.NULL)
+            val req = baseHeaders(token)
+                .addHeader("Prefer", "return=representation")
+                .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/miron_threads")
+                .post(payload.toString().toRequestBody(jsonMedia))
+                .build()
+            http.newCall(req).execute().use { res ->
+                val body = res.body?.string().orEmpty()
+                if (res.code == 401) throw UnauthorizedException()
+                if (!res.isSuccessful) throw IllegalStateException("Create thread failed (${res.code}): $body")
+                json.decodeFromString<List<MironThread>>(body).firstOrNull()
+                    ?: throw IllegalStateException("Empty created thread.")
+            }
+        }
+    }
+
+    suspend fun touchMironThread(threadId: String, iso: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/miron_threads?id=eq.$threadId")
+                    .patch(JSONObject().put("last_message_at", iso).toString().toRequestBody(jsonMedia))
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    if (res.code == 401) throw UnauthorizedException()
+                }
+            }
+        }
+
+    suspend fun deleteMironThread(threadId: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/miron_threads?id=eq.$threadId")
+                    .delete()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Delete thread failed (${res.code})")
+                }
+            }
+        }
+
+    suspend fun fetchMironMessages(threadId: String, limit: Int = 60): Result<List<MironMessageRow>> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/miron_messages?thread_id=eq.$threadId&select=*&order=created_at.desc&limit=$limit")
+                    .get()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Messages fetch failed (${res.code})")
+                    json.decodeFromString<List<MironMessageRow>>(body)
+                }
+            }
+        }
+
+    suspend fun insertMironMessage(payload: JSONObject): Result<MironMessageRow> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                fun doPost(bodyObj: JSONObject): okhttp3.Response {
+                    val req = baseHeaders(token)
+                        .addHeader("Prefer", "return=representation")
+                        .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/miron_messages")
+                        .post(bodyObj.toString().toRequestBody(jsonMedia))
+                        .build()
+                    return http.newCall(req).execute()
+                }
+
+                doPost(payload).use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful && payload.has("flashcards") && (body.contains("PGRST204") || body.contains("flashcards"))) {
+                        val retryObj = JSONObject(payload.toString()).apply { remove("flashcards") }
+                        doPost(retryObj).use { retryRes ->
+                            val rBody = retryRes.body?.string().orEmpty()
+                            if (!retryRes.isSuccessful) throw IllegalStateException("Insert message failed (${retryRes.code}): $rBody")
+                            return@executeAuthed json.decodeFromString<List<MironMessageRow>>(rBody).first()
+                        }
+                    }
+                    if (!res.isSuccessful) throw IllegalStateException("Insert message failed (${res.code}): $body")
+                    json.decodeFromString<List<MironMessageRow>>(body).first()
+                }
+            }
+        }
+
+    suspend fun streamMironChat(
+        payload: JSONObject,
+        onStatus: (message: String, kind: String, stage: String) -> Unit,
+        onChunk: (String) -> Unit,
+        onDone: (JSONObject) -> Unit,
+        onError: (httpCode: Int, message: String) -> Unit
+    ) = withContext(Dispatchers.IO) {
+        val session = getValidSession()
+        if (session == null) {
+            onError(401, "Authentication required.")
+            return@withContext
+        }
+        val streamClient = http.newBuilder()
+            .readTimeout(120, TimeUnit.SECONDS)
+            .build()
+        try {
+            val req = baseHeaders(session.accessToken)
+                .url(LinkUpConfig.MIRON_ENDPOINT)
+                .post(payload.toString().toRequestBody(jsonMedia))
+                .build()
+            streamClient.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) {
+                    val errBody = res.body?.string().orEmpty()
+                    val msg = try {
+                        JSONObject(errBody).optString("message")
+                            .ifBlank { JSONObject(errBody).optString("error") }
+                            .ifBlank { "HTTP ${res.code}" }
+                    } catch (_: Exception) {
+                        "HTTP ${res.code}"
+                    }
+                    onError(res.code, if (res.code == 402) "402: $msg" else if (res.code == 503) "503: $msg" else msg)
+                    return@withContext
+                }
+                val source = res.body?.source() ?: run {
+                    onError(500, "Empty stream response.")
+                    return@withContext
+                }
+                var doneEmitted = false
+                while (!source.exhausted()) {
+                    val line = source.readUtf8Line() ?: break
+                    val trimmed = line.trim()
+                    if (!trimmed.startsWith("data:")) continue
+                    val jsonStr = trimmed.removePrefix("data:").trim()
+                    if (jsonStr.isEmpty()) continue
+                    try {
+                        val evt = JSONObject(jsonStr)
+                        when (evt.optString("type")) {
+                            "status" -> onStatus(
+                                evt.optString("message", ""),
+                                evt.optString("kind", ""),
+                                evt.optString("stage", "")
+                            )
+                            "chunk" -> {
+                                val delta = evt.optString("delta", "")
+                                if (delta.isNotEmpty()) onChunk(delta)
+                            }
+                            "done" -> {
+                                doneEmitted = true
+                                onDone(evt)
+                                return@withContext
+                            }
+                            "error" -> {
+                                onError(0, evt.optString("message", "Miron stream error"))
+                                return@withContext
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+                if (!doneEmitted) {
+                    onDone(JSONObject())
+                }
+            }
+        } catch (e: Exception) {
+            onError(0, e.message ?: "Connection failed.")
+        }
+    }
     private suspend fun <T> executeAuthed(block: (token: String) -> T): Result<T> {
         val session = getValidSession()
             ?: return Result.failure(UnauthorizedException())
