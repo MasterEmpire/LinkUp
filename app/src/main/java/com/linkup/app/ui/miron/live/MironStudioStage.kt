@@ -100,6 +100,9 @@ fun MironStudioStage(
     onStepSection: (Int) -> Unit,
     onQuizCompleted: (Double, List<MissedQuizQuestion>) -> Unit,
     onOpenLiveQA: () -> Unit,
+    isStudioBridging: Boolean = false,
+    bridgeCaption: String = "",
+    onSkipBridge: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LinkUpTheme.colors
@@ -361,7 +364,8 @@ fun MironStudioStage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (ccEnabled && quizCue == null && cardData == null && karaokeSnippet.isNotEmpty()) {
+                val showBridgeCap = isStudioBridging && ccEnabled && bridgeCaption.isNotBlank()
+                if (showBridgeCap || (ccEnabled && quizCue == null && cardData == null && karaokeSnippet.isNotEmpty())) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
@@ -369,20 +373,24 @@ fun MironStudioStage(
                             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
-                        val line = buildAnnotatedString {
-                            karaokeSnippet.forEach { w ->
-                                val isCur = w.index == activeWordIdx
-                                withStyle(
-                                    SpanStyle(
-                                        color = if (isCur) colors.accentTeal else Color.White.copy(alpha = 0.78f),
-                                        fontWeight = if (isCur) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                ) {
-                                    append("${w.word} ")
+                        if (showBridgeCap) {
+                            Text(text = bridgeCaption, color = colors.accentTeal, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                        } else {
+                            val line = buildAnnotatedString {
+                                karaokeSnippet.forEach { w ->
+                                    val isCur = w.index == activeWordIdx
+                                    withStyle(
+                                        SpanStyle(
+                                            color = if (isCur) colors.accentTeal else Color.White.copy(alpha = 0.78f),
+                                            fontWeight = if (isCur) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    ) {
+                                        append("${w.word} ")
+                                    }
                                 }
                             }
+                            Text(text = line, fontSize = 13.5.sp, textAlign = TextAlign.Center)
                         }
-                        Text(text = line, fontSize = 13.5.sp, textAlign = TextAlign.Center)
                     }
                 }
 
@@ -615,7 +623,10 @@ fun MironStudioStage(
                             .size(50.dp)
                             .clip(CircleShape)
                             .background(colors.accentTeal)
-                            .bounceClick(enabled = stageSnap.activeQuizCue == null, onClick = onTogglePlay),
+                            .bounceClick(enabled = stageSnap.activeQuizCue == null) {
+                                if (isStudioBridging && onSkipBridge != null) onSkipBridge()
+                                else onTogglePlay()
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         if (isBuffering) {
