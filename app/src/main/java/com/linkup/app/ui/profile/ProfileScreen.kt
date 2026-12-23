@@ -55,6 +55,8 @@ import com.linkup.app.data.SupabaseClient
 import com.linkup.app.ui.LinkUpUiState
 import com.linkup.app.ui.components.bounceClick
 import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.components.GoldBadge
+import com.linkup.app.ui.components.GoldBadgeSize
 import com.linkup.app.ui.theme.LinkUpIcons
 import com.linkup.app.ui.theme.LinkUpTheme
 
@@ -298,21 +300,7 @@ fun ProfileScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         if (profile?.isPro == true) {
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.linkoinGold.copy(alpha = 0.18f))
-                                    .border(1.dp, colors.linkoinGold, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    LinkUpIcons.Crown,
-                                    contentDescription = "Pro",
-                                    tint = colors.linkoinGold,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
+                            GoldBadge(size = GoldBadgeSize.LG)
                         }
                     }
 
