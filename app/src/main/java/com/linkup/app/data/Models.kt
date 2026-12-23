@@ -634,3 +634,43 @@ data class StreakMissionData(
     val reward: Int = 0,
     val status: String = "in_progress"
 )
+@Serializable
+data class MironThread(
+    val id: String = "",
+    @SerialName("user_id") val userId: String = "",
+    val title: String = "New Conversation",
+    @SerialName("course_code") val courseCode: String? = null,
+    @SerialName("context_passage") val contextPassage: String? = null,
+    @SerialName("is_pinned") val isPinned: Boolean = false,
+    @SerialName("last_message_at") val lastMessageAt: String? = null,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+@Serializable
+data class MironMessageRow(
+    val id: String = "",
+    @SerialName("thread_id") val threadId: String = "",
+    @SerialName("user_id") val userId: String? = null,
+    val role: String = "miron",
+    val text: String = "",
+    @SerialName("thought_process") val thoughtProcess: String? = null,
+    val snapshots: kotlinx.serialization.json.JsonElement? = null,
+    val quizzes: kotlinx.serialization.json.JsonElement? = null,
+    val flashcards: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("ui_command") val uiCommand: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+data class MironHistoryItem(
+    val side: String,
+    val text: String
+)
+
+data class MironLaunchPayload(
+    val key: Long = System.currentTimeMillis(),
+    val text: String? = null,
+    val autoSend: Boolean = false,
+    val preloadedHistory: List<MironHistoryItem>? = null,
+    val title: String? = null,
+    val courseCode: String? = null
+)
