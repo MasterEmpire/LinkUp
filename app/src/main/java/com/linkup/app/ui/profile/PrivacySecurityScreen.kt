@@ -284,7 +284,7 @@ fun PrivacySecurityScreen(
                             .background(Color(0xFF29A9EA).copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(LinkUpIcons.Send, contentDescription = null, tint = Color(0xFF29A9EA), modifier = Modifier.size(18.dp))
+                        Icon(LinkUpIcons.TelegramLogo, contentDescription = null, tint = Color(0xFF29A9EA), modifier = Modifier.size(19.dp))
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(t("telegram_identity", "Telegram Identity"), color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -446,7 +446,7 @@ fun PrivacySecurityScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
-                            if (isSyntheticEmail) LinkUpIcons.Send else LinkUpIcons.ShieldCheck,
+                            if (isSyntheticEmail) LinkUpIcons.TelegramLogo else LinkUpIcons.ShieldCheck,
                             contentDescription = null,
                             tint = colors.accentTeal,
                             modifier = Modifier.size(14.dp)
