@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -288,8 +289,8 @@ fun MironSvgDiagramStage(
 ) {
     val colors = LinkUpTheme.colors
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    val latestFocusSlug = remember(focusedNodeSlug) { focusedNodeSlug }
-    val latestOnStageTap = remember(onStageTap) { onStageTap }
+    val currentFocusSlug by rememberUpdatedState(focusedNodeSlug)
+    val currentOnStageTap by rememberUpdatedState(onStageTap)
     val webBgInt = if (colors.isDark) AndroidColor.parseColor("#090E18") else AndroidColor.parseColor("#F8FAFC")
 
     val htmlDoc = remember(asset.id, asset.contentPayload, colors.isDark) {
@@ -796,7 +797,7 @@ ${asset.contentPayload.orEmpty()}
                     settings.textZoom = 100
                     val detector = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
                         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                            latestOnStageTap?.invoke()
+                            currentOnStageTap?.invoke()
                             return true
                         }
 
@@ -817,7 +818,7 @@ ${asset.contentPayload.orEmpty()}
                     }
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, url: String?) {
-                            val arg = if (latestFocusSlug.isNullOrBlank()) "null" else JSONObject.quote(latestFocusSlug)
+                            val arg = if (currentFocusSlug.isNullOrBlank()) "null" else JSONObject.quote(currentFocusSlug)
                             view?.evaluateJavascript(
                                 "window.__pendingFocusSlug = $arg; window.__markDiagramReady && window.__markDiagramReady();",
                                 null
@@ -947,19 +948,64 @@ fun MironTextbookStageView(
         }
     }
 
-    val latestOnStageTap = remember(onStageTap) { onStageTap }
-    val webBgInt = if (colors.isDark) AndroidColor.parseColor("#141416") else AndroidColor.parseColor("#FFFFFF")
+    val currentOnStageTap by rememberUpdatedState(onStageTap)
+    val stageBgColor = if (colors.isDark) Color(0xFF090E18) else Color(0xFFEEF2F7)
+    val webBgInt = if (colors.isDark) AndroidColor.parseColor("#090E18") else AndroidColor.parseColor("#EEF2F7")
 
     val htmlDoc = remember(pageRow.pageNumber, highlightedContent, effectiveBlockIdx, singleBlockOnly, colors.isDark, customCss) {
+        val stageBgHex = if (colors.isDark) "#090e18" else "#eef2f7"
         val extraCss = """
             ${customCss.orEmpty()}
-            html, body { width: 100% !important; max-width: 100% !important; overflow-x: hidden !important; background-color: var(--page-bg) !important; }
-            #book-layer { width: 100% !important; max-width: 100% !important; padding: 8px 0 44px 0 !important; gap: 0 !important; }
-            .page-wrapper { width: 100% !important; content-visibility: visible !important; contain-intrinsic-size: none !important; gap: 0 !important; }
-            .page-canvas { width: 100% !important; max-width: 100% !important; min-height: auto !important; padding: 18px 16px 28px 16px !important; box-shadow: none !important; border: none !important; }
-            .page-canvas .book-block { font-size: 15px !important; line-height: 1.58 !important; word-break: break-word; }
-            .page-canvas.is-spotlight-active .block-target-wrapper:not(.is-focused) { opacity: 0.4; transition: opacity 0.25s ease; }
-            .block-target-wrapper.is-focused { opacity: 1 !important; border-left: 3.5px solid #38bdf8; padding-left: 12px !important; margin-left: -12px !important; background: linear-gradient(90deg, rgba(56, 189, 248, 0.12) 0%, transparent 100%); border-radius: 4px; }
+            html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+                overflow-x: hidden !important;
+                background-color: $stageBgHex !important;
+            }
+            #book-layer {
+                width: 794px !important;
+                padding: 8px 0 64px 0 !important;
+                gap: 0 !important;
+                margin: 0 !important;
+                transform-origin: 0 0;
+            }
+            .page-wrapper {
+                width: 794px !important;
+                content-visibility: visible !important;
+                contain-intrinsic-size: none !important;
+                gap: 0 !important;
+            }
+            .page-canvas {
+                --bg-color: #e0e0e0;
+                --page-bg: #ffffff;
+                --text-color: #000000;
+                --accent: #007bff;
+                --border: #cccccc;
+                --book-border: #000000;
+                background-color: #ffffff !important;
+                background-image: linear-gradient(#ffffff, #ffffff) !important;
+                color: #000000 !important;
+                width: 794px !important;
+                min-height: ${if (singleBlockOnly) "auto" else "1123px"} !important;
+                padding: ${if (singleBlockOnly) "24px 64px" else "52px 64px 40px 64px"} !important;
+                border-radius: ${if (singleBlockOnly) "14px" else "10px"} !important;
+                box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55) !important;
+                border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            }
+            .page-canvas.is-spotlight-active .block-target-wrapper {
+                width: 100%;
+                border-left: 4px solid transparent;
+                padding-left: 16px;
+                margin-left: -20px;
+                border-radius: 2px;
+                opacity: 1 !important;
+                transition: border-color 0.25s ease, background-color 0.25s ease;
+            }
+            .page-canvas.is-spotlight-active .block-target-wrapper.is-focused {
+                border-left-color: #38bdf8 !important;
+                background: linear-gradient(90deg, rgba(56, 189, 248, 0.09) 0%, transparent 100%) !important;
+            }
             mark.miron-active-sentence, .miron-active-sentence {
                 background-color: rgba(254, 240, 138, 0.88) !important;
                 color: #000000 !important;
@@ -968,7 +1014,7 @@ fun MironTextbookStageView(
                 padding: 1px 4px;
                 box-decoration-break: clone;
                 -webkit-box-decoration-break: clone;
-                box-shadow: 0 0 8px rgba(254, 240, 138, 0.45);
+                box-shadow: 0 0 8px rgba(254, 240, 138, 0.5);
                 font-weight: 600;
             }
         """.trimIndent()
@@ -991,32 +1037,58 @@ fun MironTextbookStageView(
             aiExploreEnabled = false,
             questionsByPageKey = emptyMap(),
             baseCss = baseCss,
-            theme = if (colors.isDark) "dark" else "light",
+            theme = "light",
             initialPage = 1
         )
         val mobileDoc = rawDoc.replace(
             Regex("""<meta\s+name="viewport"[^>]*>""", RegexOption.IGNORE_CASE),
-            """<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=0.5, maximum-scale=3.0, user-scalable=yes" />"""
+            """<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=3.0, user-scalable=yes" />"""
         )
         val focusIdx = if (singleBlockOnly) -1 else effectiveBlockIdx
-        val focusHook = """
+        val a4ScaleAndFocusHook = """
             <script>
               (function() {
                 var targetIdx = $focusIdx;
-                setTimeout(function() {
+                function fitA4() {
+                  var layer = document.getElementById('book-layer');
+                  if (!layer) return 1;
+                  var vw = window.innerWidth || document.documentElement.clientWidth || 360;
+                  var scale = Math.min((vw - 12) / 794, 1.0);
+                  var leftPad = Math.max(0, (vw - (794 * scale)) / 2);
+                  layer.style.transformOrigin = '0 0';
+                  layer.style.transform = 'translateX(' + leftPad.toFixed(1) + 'px) scale(' + scale.toFixed(5) + ')';
+                  var unscaledH = layer.offsetHeight || 1123;
+                  document.body.style.height = Math.ceil(unscaledH * scale) + 'px';
+                  return scale;
+                }
+                function applyFocusAndScroll() {
+                  var scale = fitA4();
                   var wraps = document.querySelectorAll('.block-target-wrapper');
                   var canvas = document.querySelector('.page-canvas');
                   if (targetIdx >= 0 && targetIdx < wraps.length) {
                     if (canvas) canvas.classList.add('is-spotlight-active');
                     wraps[targetIdx].classList.add('is-focused');
                   }
-                  var m = document.querySelector('.miron-active-sentence') || document.querySelector('.block-target-wrapper.is-focused');
-                  if (m && m.scrollIntoView) m.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }, 140);
+                  setTimeout(function() {
+                    var m = document.querySelector('.miron-active-sentence') || document.querySelector('.block-target-wrapper.is-focused');
+                    if (m) {
+                      var rect = m.getBoundingClientRect();
+                      var targetTop = window.scrollY + rect.top - (window.innerHeight * 0.28);
+                      window.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+                    }
+                  }, 120);
+                }
+                window.addEventListener('resize', fitA4);
+                if (document.readyState === 'loading') {
+                  document.addEventListener('DOMContentLoaded', applyFocusAndScroll);
+                } else {
+                  applyFocusAndScroll();
+                }
+                setTimeout(applyFocusAndScroll, 180);
               })();
             </script>
         """.trimIndent()
-        mobileDoc.replace("</body>", "$focusHook</body>")
+        mobileDoc.replace("</body>", "$a4ScaleAndFocusHook</body>")
     }
 
     LaunchedEffect(htmlDoc, webViewRef) {
@@ -1034,9 +1106,7 @@ fun MironTextbookStageView(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (colors.isDark) Color(0xFF141416) else Color.White)
-            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+            .background(stageBgColor)
     ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -1054,7 +1124,7 @@ fun MironTextbookStageView(
                     settings.textZoom = 100
                     val detector = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
                         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                            latestOnStageTap?.invoke()
+                            currentOnStageTap?.invoke()
                             return true
                         }
                     })
