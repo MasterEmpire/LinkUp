@@ -115,6 +115,7 @@ fun BookReaderScreen(
     onProgressDwell: (book: BookItem, page: Int, chapterTitle: String?, sectionTitle: String?, totalPages: Int) -> Unit,
     onPageUpdated: (book: BookItem, page: Int) -> Unit,
     onShareToConnect: (ForwardPayload) -> Unit,
+    onExpandMiniMiron: ((List<com.linkup.app.data.MiniMironMessage>, MiniMironContext) -> Unit)? = null,
     onClose: () -> Unit
 ) {
     val colors = LinkUpTheme.colors
@@ -739,6 +740,10 @@ fun BookReaderScreen(
             context = ctx,
             supabase = supabase,
             t = t,
+            onExpandToFullChat = if (onExpandMiniMiron != null) { msgs ->
+                miniMironCtx = null
+                onExpandMiniMiron(msgs, ctx)
+            } else null,
             onDismiss = { miniMironCtx = null }
         )
     }
