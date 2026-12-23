@@ -1115,6 +1115,92 @@ class SupabaseClient(private val storage: SessionStorage) {
                 }
             }
         }
+    suspend fun fetchPersonalObservatoryData(userId: String): Result<ObservatoryData> =
+        rpcRaw("get_personal_observatory_data", JSONObject().put("p_user_id", userId))
+            .mapCatching { body -> json.decodeFromString<ObservatoryData>(body) }
+
+    suspend fun hasLinkoinTransaction(idempotencyKey: String): Boolean =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val enc = URLEncoder.encode(idempotencyKey, "UTF-8")
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/linkoin_transactions?idempotency_key=eq.$enc&select=id&limit=1")
+                    .get()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (!res.isSuccessful) return@use false
+                    JSONArray(body).length() > 0
+                }
+            }.getOrDefault(false)
+        }
+
+    suspend fun fetchClaimedGroupTxKeys(userId: String): Set<String> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/linkoin_transactions?user_id=eq.$userId&idempotency_key=like.tg_group_join_reward_%25&select=idempotency_key")
+                    .get()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (!res.isSuccessful) return@use emptySet()
+                    val arr = JSONArray(body)
+                    val out = mutableSetOf<String>()
+                    for (i in 0 until arr.length()) {
+                        arr.optJSONObject(i)?.optString("idempotency_key", "")
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { out.add(it) }
+                    }
+                    out
+                }
+            }.getOrDefault(emptySet())
+        }
+
+    suspend fun fetchTargetTgGroups(): Result<List<TargetTgGroup>> =
+        invokeSocialCore(JSONObject().put("action", "get_target_tg_groups")).mapCatching { obj ->
+            val arr = obj.optJSONArray("groups") ?: throw IllegalStateException("No group missions available.")
+            if (arr.length() == 0) throw IllegalStateException("No group missions available.")
+            json.decodeFromString<List<TargetTgGroup>>(arr.toString())
+        }
+
+    suspend fun verifyTgGroupJoin(groupId: String, handle: String): Result<Unit> =
+        invokeSocialCore(
+            JSONObject()
+                .put("action", "verify_tg_group_join")
+                .put("group_id", groupId)
+                .put("handle", handle)
+        ).map { Unit }
+
+    suspend fun claimTelegramVerificationReward(): Result<Unit> =
+        rpcRaw("claim_telegram_verification_reward").map { Unit }
+
+    suspend fun fetchCurrentStreakMission(): Result<StreakMissionData> =
+        rpcRaw("get_current_streak_mission").mapCatching { body ->
+            json.decodeFromString<StreakMissionData>(body)
+        }
+
+    suspend fun claimStreakMilestone(target: Int): Result<Unit> =
+        rpcRaw("claim_streak_milestone", JSONObject().put("p_target", target)).map { Unit }
+
+    suspend fun fetchMyReferrals(): Result<List<ReferralItem>> =
+        rpcRaw("get_my_referrals").mapCatching { body ->
+            json.decodeFromString<List<ReferralItem>>(body)
+        }
+
+    suspend fun fetchReferralMilestones(): Result<ReferralMilestonesResponse> =
+        rpcRaw("get_referral_milestones").mapCatching { body ->
+            json.decodeFromString<ReferralMilestonesResponse>(body)
+        }
+
+    suspend fun claimReferralMilestone(tier: Int): Result<String> =
+        rpcRaw("claim_referral_milestone", JSONObject().put("p_tier", tier)).mapCatching { body ->
+            try {
+                JSONObject(body).optString("duration", "")
+            } catch (_: Exception) {
+                ""
+            }
+        }
     private suspend fun <T> executeAuthed(block: (token: String) -> T): Result<T> {
         val session = getValidSession()
             ?: return Result.failure(UnauthorizedException())
