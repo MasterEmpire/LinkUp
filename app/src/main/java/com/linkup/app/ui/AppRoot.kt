@@ -72,6 +72,7 @@ import com.linkup.app.ui.profile.AppearanceScreen
 import com.linkup.app.ui.profile.PremiumUpgradeScreen
 import com.linkup.app.ui.profile.MissionControlScreen
 import com.linkup.app.ui.profile.ObservatoryScreen
+import com.linkup.app.ui.miron.MironChatScreen
 import com.linkup.app.ui.profile.PrivacySecurityScreen
 import com.linkup.app.ui.profile.ProfileEditorScreen
 import com.linkup.app.ui.profile.ProfileScreen
@@ -149,14 +150,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                     state = state,
                                     t = t,
                                     onNavigateTab = vm::setTab,
-                                    onOpenMiron = { prompt ->
-                                        val msg = if (prompt.isNullOrBlank()) {
-                                            "Miron AI Chat arrives in Phase 5"
-                                        } else {
-                                            "Queued for Miron: $prompt"
-                                        }
-                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                    },
+                                    onOpenMiron = { prompt -> vm.openMiron(prompt) },
                                     onOpenPremium = vm::openPremium,
                                     onOpenAbout = vm::openSupportAbout,
                                     onShowSoonToast = { msg ->
@@ -172,9 +166,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                     state = state,
                                     t = t,
                                     onNavigateTab = vm::setTab,
-                                    onOpenMiron = {
-                                        Toast.makeText(context, "Miron AI Chat arrives next", Toast.LENGTH_SHORT).show()
-                                    },
+                                    onOpenMiron = { vm.openMiron() },
                                     onOpenBook = { book, page ->
                                         vm.openBook(book, page)
                                     },
@@ -196,9 +188,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                     storage = vm.storage,
                                     t = t,
                                     onNavigateTab = vm::setTab,
-                                    onOpenMiron = {
-                                        Toast.makeText(context, "Miron AI Chat arrives in Miron phase", Toast.LENGTH_SHORT).show()
-                                    },
+                                    onOpenMiron = { vm.openMiron() },
                                     onOpenNotes = {
                                         vm.handleNotesEntryTap {
                                             Toast.makeText(context, t("sq_saved_notes", "Saved to My Notes"), Toast.LENGTH_SHORT).show()
@@ -440,6 +430,25 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                 )
             }
 
+            // Fullscreen Native Miron AI Chat Overlay (kept below Premium so upgrade opens cleanly on top)
+            if (state.isMironOpen && state.userProfile != null && state.session != null) {
+                MironChatScreen(
+                    userProfile = state.userProfile!!,
+                    userId = state.session!!.user.id,
+                    launchPayload = state.mironLaunchPayload,
+                    supabase = vm.supabase,
+                    t = t,
+                    onClearLaunchPayload = vm::clearMironLaunchPayload,
+                    onOpenPremium = vm::openPremium,
+                    onVoiceSoonToast = {
+                        Toast.makeText(context, "Miron Live Voice arrives in the Voice phase!", Toast.LENGTH_SHORT).show()
+                    },
+                    onWidgetWave2Toast = { label ->
+                        Toast.makeText(context, "$label interactive widget arrives in Miron Wave 2!", Toast.LENGTH_SHORT).show()
+                    },
+                    onClose = vm::closeMiron
+                )
+            }
             if (state.isPremiumOpen && state.userProfile != null && state.session != null) {
                 PremiumUpgradeScreen(
                     userProfile = state.userProfile!!,
