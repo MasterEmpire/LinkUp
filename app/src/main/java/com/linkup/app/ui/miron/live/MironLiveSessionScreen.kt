@@ -35,6 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import kotlin.math.max
 import kotlin.math.min
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +54,9 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.linkup.app.data.AudioLessonFull
 import com.linkup.app.data.AudioLessonStub
+import com.linkup.app.data.BookCache
+import com.linkup.app.ui.components.MironConnectionRing
+import com.linkup.app.ui.components.MironVoiceEqualizer
 import com.linkup.app.data.BookItem
 import com.linkup.app.data.BookPageBlockRow
 import com.linkup.app.data.BookReaderPayload
@@ -83,11 +91,26 @@ fun MironLiveSessionScreen(
         books.filter { !it.isExamTrigger && !it.isFlashcardTrigger }
     }
 
+    val bookCache = remember { BookCache(context) }
     var stage by remember(initialBook?.id) {
         mutableStateOf(if (initialBook != null) "toc_select" else "course_select")
     }
     var selectedBook by remember(initialBook?.id) { mutableStateOf(initialBook) }
     var bookMeta by remember(initialBook?.id) { mutableStateOf<BookReaderPayload?>(null) }
+    var isStudioChromeVisible by remember { mutableStateOf(true) }
+
+    LaunchedEffect(selectedBook?.id, stage) {
+        val b = selectedBook ?: return@LaunchedEffect
+        if (stage == "toc_select" && bookMeta?.bookId != b.id) {
+            val cachedRaw = bookCache.load(b.id)?.first
+            val raw = cachedRaw ?: supabase.fetchBookPagesRaw(b.id).getOrNull()
+            if (!raw.isNullOrBlank()) {
+                try {
+                    bookMeta = supabase.json.decodeFromString<BookReaderPayload>(raw)
+                } catch (_: Exception) {}
+            }
+        }
+    }
 
     var readyRows by remember { mutableStateOf<List<AudioLessonStub>>(emptyList()) }
     var loadingCatalog by remember { mutableStateOf(false) }
@@ -418,7 +441,12 @@ fun MironLiveSessionScreen(
         )
 
         Column(modifier = Modifier.fillMaxSize()) {
-            // Header
+            // Header (Ghost Auto-Hide in Studio + MironConnectionRing + Equalizer)
+            AnimatedVisibility(
+                visible = stage != "studio" || isStudioChromeVisible,
+                enter = fadeIn() + slideInVertically { -it },
+                exit = fadeOut() + slideOutVertically { -it }
+            ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -457,15 +485,21 @@ fun MironLiveSessionScreen(
                         }
                     }
 
-                    AsyncImage(
-                        model = LinkUpConfig.MIRON_AVATAR_URL,
-                        contentDescription = "Miron",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .border(1.5.dp, colors.accentTeal, CircleShape)
-                    )
+                    val speakingNow = (isPlaying && !isBuffering) || qaState.isStudioBridging
+                    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        MironConnectionRing(isConnected = true, size = 40.dp)
+                        AsyncImage(
+                            model = LinkUpConfig.MIRON_AVATAR_URL,
+                            contentDescription = "Miron",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                        )
+                    }
+                    if (stage == "studio" && speakingNow) {
+                        MironVoiceEqualizer(isSpeaking = true, barColor = colors.accentTeal)
+                    }
 
                     Text(
                         text = when (stage) {
@@ -507,6 +541,7 @@ fun MironLiveSessionScreen(
                     }
                 }
             }
+            }
 
             when {
                 loadingCatalog -> {
@@ -538,8 +573,8 @@ fun MironLiveSessionScreen(
                     )
                 }
                 stage == "toc_select" && selectedBook != null -> {
-                    val chapters = remember(selectedBook?.id, readyRows) {
-                        buildChaptersForBook(selectedBook!!, readyRows)
+                    val chapters = remember(selectedBook?.id, readyRows, bookMeta?.toc) {
+                        buildChaptersForBook(selectedBook!!, readyRows, bookMeta?.toc.orEmpty())
                     }
                     MironChaptersHubView(
                         book = selectedBook!!,
@@ -722,7 +757,8 @@ fun MironLiveSessionScreen(
                         },
                         isStudioBridging = qaState.isStudioBridging,
                         bridgeCaption = qaState.bridgeCaption,
-                        onSkipBridge = { qaController.skipBridgeAndResume() }
+                        onSkipBridge = { qaController.skipBridgeAndResume() },
+                        onChromeVisibilityChanged = { vis -> isStudioChromeVisible = vis }
                     )
                 }
             }
