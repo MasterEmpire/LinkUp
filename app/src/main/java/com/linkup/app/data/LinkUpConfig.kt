@@ -28,4 +28,14 @@ object LinkUpConfig {
         "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=800&q=80"
     const val PREMIUM_HERO_URL =
         "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1200&q=80"
+    const val TELEGRAM_AUTH_ENDPOINT = "$GATEWAY_BASE/functions/v1/telegram-auth"
+    const val TELEGRAM_REDIRECT_URI = "https://getyetek.github.io/LinkUp/"
+    const val CBE_LOGO_URL =
+        "$GATEWAY_BASE/storage/v1/object/public/public_assets/cbe_logo.png"
+    const val TELEBIRR_LOGO_URL =
+        "$GATEWAY_BASE/storage/v1/object/public/public_assets/telebirr_logo.png"
+    const val PROFILE_BANNER_URL =
+        "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=800&q=80"
+    const val PREMIUM_HERO_URL =
+        "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1200&q=80"
 }
