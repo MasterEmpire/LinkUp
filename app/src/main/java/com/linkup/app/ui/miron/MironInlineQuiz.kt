@@ -96,7 +96,7 @@ internal fun parseInlineQuizById(quizzesJson: String?, quizId: Int): InlineQuizD
 }
 
 @Composable
-fun MironInlineQuiz(
+internal fun MironInlineQuiz(
     quiz: InlineQuizData,
     supabase: SupabaseClient,
     t: (String, String) -> String,
