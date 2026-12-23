@@ -70,6 +70,8 @@ import com.linkup.app.ui.math.MathVisualizerScreen
 import com.linkup.app.ui.reader.BookReaderScreen
 import com.linkup.app.ui.profile.AppearanceScreen
 import com.linkup.app.ui.profile.PremiumUpgradeScreen
+import com.linkup.app.ui.profile.MissionControlScreen
+import com.linkup.app.ui.profile.ObservatoryScreen
 import com.linkup.app.ui.profile.PrivacySecurityScreen
 import com.linkup.app.ui.profile.ProfileEditorScreen
 import com.linkup.app.ui.profile.ProfileScreen
@@ -231,9 +233,8 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                     onOpenAppearance = vm::openAppearance,
                                     onOpenSupport = vm::openSupportAbout,
                                     onOpenPremium = vm::openPremium,
-                                    onWave2Toast = { label ->
-                                        Toast.makeText(context, "$label is coming in Wave 2!", Toast.LENGTH_SHORT).show()
-                                    },
+                                    onOpenObservatory = vm::openObservatory,
+                                    onOpenMissionControl = vm::openMissionControl,
                                     onSignOut = vm::signOut
                                 )
                             }
@@ -445,6 +446,29 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                     storage = vm.storage,
                     t = t,
                     onClose = vm::closePremium
+                )
+            }
+            if (state.isObservatoryOpen && state.userProfile != null && state.session != null) {
+                ObservatoryScreen(
+                    userProfile = state.userProfile!!,
+                    userId = state.session!!.user.id,
+                    supabase = vm.supabase,
+                    storage = vm.storage,
+                    t = t,
+                    onRatingUpdated = vm::updateObservatoryRating,
+                    onClose = vm::closeObservatory
+                )
+            }
+
+            if (state.isMissionControlOpen && state.userProfile != null && state.session != null) {
+                MissionControlScreen(
+                    userProfile = state.userProfile!!,
+                    userId = state.session!!.user.id,
+                    supabase = vm.supabase,
+                    storage = vm.storage,
+                    t = t,
+                    onProfileChanged = vm::refreshMyProfile,
+                    onClose = vm::closeMissionControl
                 )
             }
 
