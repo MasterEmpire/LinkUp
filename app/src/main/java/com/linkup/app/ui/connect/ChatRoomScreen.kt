@@ -38,6 +38,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import com.linkup.app.ui.components.SleekModalDialog
+import com.linkup.app.ui.components.GoldBadge
+import com.linkup.app.ui.components.GoldBadgeSize
 import com.linkup.app.ui.components.SleekPrimaryButton
 import com.linkup.app.ui.components.SleekSecondaryButton
 import com.linkup.app.ui.components.bounceClick
@@ -691,7 +693,7 @@ fun ChatRoomScreen(
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
                                 if (!isGroup && peerPro) {
-                                    Text("★", color = colors.linkoinGold, fontSize = 12.sp)
+                                    GoldBadge(size = GoldBadgeSize.SM)
                                 }
                             }
                             if (isGroup) {
