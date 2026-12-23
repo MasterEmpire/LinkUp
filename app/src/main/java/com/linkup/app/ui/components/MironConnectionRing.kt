@@ -28,9 +28,30 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.linkup.app.ui.theme.LinkUpTheme
 
+enum class MironRingState {
+    IDLE,
+    CONNECTING,
+    THINKING,
+    SPEAKING,
+    ERROR
+}
+
 @Composable
 fun MironConnectionRing(
     isConnected: Boolean,
+    size: Dp = 44.dp,
+    modifier: Modifier = Modifier
+) {
+    MironConnectionRing(
+        ringState = if (isConnected) MironRingState.SPEAKING else MironRingState.CONNECTING,
+        size = size,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun MironConnectionRing(
+    ringState: MironRingState,
     size: Dp = 44.dp,
     modifier: Modifier = Modifier
 ) {
@@ -40,34 +61,84 @@ fun MironConnectionRing(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = if (isConnected) 9000 else 1600,
-                easing = LinearEasing
-            ),
+            animation = tween(durationMillis = 1250, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "ringSpin"
     )
-    val ringColor = if (isConnected) colors.accentTeal else colors.warning
+    val sweepOsc by infinite.animateFloat(
+        initialValue = 75f,
+        targetValue = 275f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "ringSweep"
+    )
+    val speakPulse by infinite.animateFloat(
+        initialValue = 0.62f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "speakPulse"
+    )
+
+    val isAnimatedArc = ringState == MironRingState.CONNECTING || ringState == MironRingState.THINKING
 
     Canvas(
         modifier = modifier
             .size(size)
-            .rotate(rotation)
+            .let { if (isAnimatedArc) it.rotate(rotation) else it }
     ) {
-        val strokeW = 2.dp.toPx()
-        drawCircle(
-            color = ringColor.copy(alpha = if (isConnected) 0.78f else 0.9f),
-            style = Stroke(
-                width = strokeW,
-                cap = StrokeCap.Round,
-                pathEffect = if (isConnected) {
-                    PathEffect.dashPathEffect(floatArrayOf(18f, 10f), 0f)
-                } else {
-                    PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                }
-            )
-        )
+        val strokeW = 2.2.dp.toPx()
+        when (ringState) {
+            MironRingState.CONNECTING -> {
+                drawCircle(
+                    color = colors.warning.copy(alpha = 0.18f),
+                    style = Stroke(width = strokeW)
+                )
+                drawArc(
+                    color = colors.warning,
+                    startAngle = -90f,
+                    sweepAngle = sweepOsc,
+                    useCenter = false,
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                )
+            }
+            MironRingState.THINKING -> {
+                drawCircle(
+                    color = colors.purpleGlow.copy(alpha = 0.2f),
+                    style = Stroke(width = strokeW)
+                )
+                drawArc(
+                    color = colors.purpleGlow,
+                    startAngle = -90f,
+                    sweepAngle = sweepOsc,
+                    useCenter = false,
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                )
+            }
+            MironRingState.SPEAKING -> {
+                drawCircle(
+                    color = colors.accentTeal.copy(alpha = speakPulse),
+                    style = Stroke(width = 2.5.dp.toPx())
+                )
+            }
+            MironRingState.ERROR -> {
+                drawCircle(
+                    color = colors.liveRed.copy(alpha = 0.85f),
+                    style = Stroke(width = strokeW)
+                )
+            }
+            MironRingState.IDLE -> {
+                drawCircle(
+                    color = colors.accentTeal.copy(alpha = 0.38f),
+                    style = Stroke(width = 1.6.dp.toPx())
+                )
+            }
+        }
     }
 }
 
