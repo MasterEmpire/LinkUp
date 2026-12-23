@@ -282,8 +282,11 @@ fun MironStudioStage(
             val blockCue = stageSnap.activeBlockCue
             val diagAsset = stageSnap.activeDiagramAsset
             val imgAsset = stageSnap.activeImageAsset
-            val pageRow = blockCue?.let {
-                pageBlocks[it.page ?: activeLesson.pageNumber ?: 1]
+            val requestedPage = blockCue?.let {
+                it.page ?: activeLesson.pageNumber?.let { ap -> (ap + pageOffset).coerceAtLeast(1) } ?: 1
+            }
+            val pageRow = requestedPage?.let { rp ->
+                pageBlocks[rp] ?: pageBlocks[(rp + pageOffset).coerceAtLeast(1)]
             }
 
             when {
@@ -562,7 +565,6 @@ fun MironStudioStage(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
                 ) { pokeChrome() }
-                .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
