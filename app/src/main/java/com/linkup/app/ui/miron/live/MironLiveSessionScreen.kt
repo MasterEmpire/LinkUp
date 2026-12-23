@@ -101,7 +101,7 @@ fun MironLiveSessionScreen(
     var bookMeta by remember(initialBook?.id) { mutableStateOf<BookReaderPayload?>(null) }
     var isStudioChromeVisible by remember { mutableStateOf(true) }
 
-    LaunchedEffect(selectedBook?.id, stage) {
+        LaunchedEffect(selectedBook?.id, stage) {
         val b = selectedBook ?: return@LaunchedEffect
         if (stage == "toc_select" && bookMeta?.bookId != b.id) {
             val cachedRaw = bookCache.load(b.id)?.first
@@ -113,6 +113,22 @@ fun MironLiveSessionScreen(
             }
         }
     }
+
+    var readyRows by remember { mutableStateOf<List<AudioLessonStub>>(emptyList()) }
+    var loadingCatalog by remember { mutableStateOf(false) }
+    var resumeProgress by remember { mutableStateOf<MironLectureProgress?>(storage.loadLectureProgress()) }
+    var completedIds by remember {
+        mutableStateOf(storage.loadLectureProgress()?.completedLessonIds?.toSet() ?: emptySet())
+    }
+
+    // Active Chapter + Playlist + Audio Engine State
+    var activeChapterTitle by remember { mutableStateOf("") }
+    var chapterLessons by remember { mutableStateOf<List<AudioLessonFull>>(emptyList()) }
+    var activeLesson by remember { mutableStateOf<AudioLessonFull?>(null) }
+    var loadingLesson by remember { mutableStateOf(false) }
+
+    val visualAssets = remember { mutableStateMapOf<String, CourseVisualAsset>() }
+    val pageBlocks = remember { mutableStateMapOf<Int, BookPageBlockRow>() }
     LaunchedEffect(bookMeta?.bookId, bookMeta?.pages?.size) {
         val meta = bookMeta ?: return@LaunchedEffect
         var seeded = 0
@@ -132,22 +148,6 @@ fun MironLiveSessionScreen(
             AppDebugLog.d("MironPage", "Seeded $seeded page(s) from BookReaderPayload (${meta.bookId})")
         }
     }
-
-    var readyRows by remember { mutableStateOf<List<AudioLessonStub>>(emptyList()) }
-    var loadingCatalog by remember { mutableStateOf(false) }
-    var resumeProgress by remember { mutableStateOf<MironLectureProgress?>(storage.loadLectureProgress()) }
-    var completedIds by remember {
-        mutableStateOf(storage.loadLectureProgress()?.completedLessonIds?.toSet() ?: emptySet())
-    }
-
-    // Active Chapter + Playlist + Audio Engine State
-    var activeChapterTitle by remember { mutableStateOf("") }
-    var chapterLessons by remember { mutableStateOf<List<AudioLessonFull>>(emptyList()) }
-    var activeLesson by remember { mutableStateOf<AudioLessonFull?>(null) }
-    var loadingLesson by remember { mutableStateOf(false) }
-
-    val visualAssets = remember { mutableStateMapOf<String, CourseVisualAsset>() }
-    val pageBlocks = remember { mutableStateMapOf<Int, BookPageBlockRow>() }
     val completedQuizTimes = remember { mutableStateMapOf<Double, Boolean>() }
     val qaController = remember { MironLiveQaController(supabase, scope) }
     val qaState by qaController.state.collectAsState()
@@ -362,9 +362,7 @@ fun MironLiveSessionScreen(
                 if (bookMeta?.bookId == b.id) bookMeta
                 else {
                     val cachedRaw = bookCache.load(b.id)?.first
-                    val raw = cachedRaw ?: supabase.fetchBookPagesRaw(b.id).getOrNull()?.also { fetched ->
-                        if (!fetched.contains("\"error\"")) bookCache.save(b.id, fetched, null)
-                    }
+                    val raw = cachedRaw ?: supabase.fetchBookPagesRaw(b.id).getOrNull()
                     raw?.let {
                         try { supabase.json.decodeFromString<BookReaderPayload>(it) } catch (_: Exception) { null }
                     }
