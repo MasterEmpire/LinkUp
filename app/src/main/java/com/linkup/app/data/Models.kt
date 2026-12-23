@@ -674,3 +674,65 @@ data class MironLaunchPayload(
     val title: String? = null,
     val courseCode: String? = null
 )
+@Serializable
+data class AudioLessonStub(
+    val id: String = "",
+    @SerialName("book_id") val bookId: String = "",
+    @SerialName("course_code") val courseCode: String? = null,
+    @SerialName("chapter_title") val chapterTitle: String? = null,
+    @SerialName("section_title") val sectionTitle: String? = null,
+    @SerialName("page_number") val pageNumber: Int? = null,
+    @SerialName("duration_seconds") val durationSeconds: Double? = null,
+    @SerialName("sections_manifest") val sectionsManifest: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+@Serializable
+data class AudioLessonFull(
+    val id: String = "",
+    @SerialName("book_id") val bookId: String? = null,
+    @SerialName("course_code") val courseCode: String? = null,
+    @SerialName("chapter_title") val chapterTitle: String? = null,
+    @SerialName("section_title") val sectionTitle: String? = null,
+    @SerialName("page_number") val pageNumber: Int? = null,
+    @SerialName("duration_seconds") val durationSeconds: Double? = null,
+    @SerialName("audio_url") val audioUrl: String? = null,
+    @SerialName("cue_timeline") val cueTimeline: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("word_timestamps") val wordTimestamps: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("sections_manifest") val sectionsManifest: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("script_raw") val scriptRaw: String? = null
+)
+
+@Serializable
+data class CourseVisualAsset(
+    val id: String = "",
+    @SerialName("asset_type") val assetType: String? = null,
+    val title: String? = null,
+    @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("content_payload") val contentPayload: String? = null,
+    val metadata: kotlinx.serialization.json.JsonElement? = null
+)
+
+@Serializable
+data class BookPageBlockRow(
+    @SerialName("book_id") val bookId: String? = null,
+    @SerialName("book_title") val bookTitle: String? = null,
+    @SerialName("course_code") val courseCode: String? = null,
+    @SerialName("page_number") val pageNumber: Int = 1,
+    @SerialName("content_json") val contentJson: kotlinx.serialization.json.JsonElement? = null
+)
+
+@Serializable
+data class MironLectureProgress(
+    val bookId: String = "",
+    val bookTitle: String = "",
+    val courseCode: String = "",
+    val chapterTitle: String = "",
+    val lessonId: String = "",
+    val sectionTitle: String = "",
+    val sectionTag: String = "",
+    val currentTime: Int = 0,
+    val duration: Int = 0,
+    val updatedAt: Long = 0L,
+    val completedLessonIds: List<String> = emptyList()
+)
