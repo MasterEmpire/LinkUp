@@ -32,6 +32,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import kotlin.math.max
+import kotlin.math.min
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,6 +105,8 @@ fun MironLiveSessionScreen(
     val visualAssets = remember { mutableStateMapOf<String, CourseVisualAsset>() }
     val pageBlocks = remember { mutableStateMapOf<Int, BookPageBlockRow>() }
     val completedQuizTimes = remember { mutableStateMapOf<Double, Boolean>() }
+    val qaController = remember { MironLiveQaController(supabase, scope) }
+    val qaState by qaController.state.collectAsState()
 
     // MediaPlayer Audio Engine
     val mediaPlayer = remember { MediaPlayer() }
@@ -123,12 +128,13 @@ fun MironLiveSessionScreen(
         if (idx >= 0) idx else sections.indexOfFirst { it.lessonId == lid }.coerceAtLeast(0)
     }
 
-    LaunchedEffect(isPlaying, isBuffering) {
-        onSpeakingChanged(isPlaying && !isBuffering)
+    LaunchedEffect(isPlaying, isBuffering, qaState.isStudioBridging) {
+        onSpeakingChanged((isPlaying && !isBuffering) || qaState.isStudioBridging)
     }
 
     DisposableEffect(Unit) {
         onDispose {
+            qaController.closeImmediately()
             try { mediaPlayer.stop() } catch (_: Exception) {}
             try { mediaPlayer.release() } catch (_: Exception) {}
             onSpeakingChanged(false)
@@ -343,12 +349,50 @@ fun MironLiveSessionScreen(
         }
     }
 
+    fun extractSurroundingContext(pausedSec: Double): Pair<String, String> {
+        val lesson = activeLesson ?: return "" to ""
+        val wordList = parseWordTimestamps(lesson.wordTimestamps)
+        if (wordList.isNotEmpty()) {
+            val before = wordList.filter { it.start <= pausedSec }.takeLast(130).joinToString(" ") { it.word }
+            val upcoming = wordList.filter { it.end >= max(0.0, pausedSec - 1.5) }.take(18).joinToString(" ") { it.word }
+            return before to upcoming
+        }
+        val clean = lesson.scriptRaw.orEmpty().replace(Regex("""\[\[(?:cue|call):[^\]]*]]"""), " ").replace(Regex("\\s+"), " ").trim()
+        if (clean.isEmpty()) return "" to ""
+        val allWords = clean.split(" ").filter { it.isNotBlank() }
+        val dur = max(1.0, duration)
+        val pct = (pausedSec / dur).coerceIn(0.0, 1.0)
+        val splitIdx = (allWords.size * pct).toInt()
+        val before = allWords.subList(max(0, splitIdx - 130), splitIdx).joinToString(" ")
+        val upcoming = allWords.subList(max(0, splitIdx - 2), min(allWords.size, splitIdx + 18)).joinToString(" ")
+        return before to upcoming
+    }
+
+    fun resumeLectureFromQa(pausedAt: Double) {
+        val rewind = max(0.0, pausedAt - 1.5)
+        currentTime = rewind
+        try {
+            mediaPlayer.seekTo((rewind * 1000.0).toInt())
+            mediaPlayer.start()
+            isPlaying = true
+        } catch (_: Exception) {}
+    }
+
     // Keep MediaPlayer alive while minimized!
     if (isMinimized) return
 
     BackHandler {
+        if (qaState.isOpen) {
+            if (qaState.qaPhase == "bridging") qaController.skipBridgeAndResume()
+            else {
+                val (_, upcoming) = extractSurroundingContext(currentTime)
+                qaController.finishAndResume(upcoming)
+            }
+            return@BackHandler
+        }
         when (stage) {
             "studio" -> {
+                qaController.closeImmediately()
                 try { if (mediaPlayer.isPlaying) mediaPlayer.pause() } catch (_: Exception) {}
                 isPlaying = false
                 stage = "toc_select"
@@ -605,24 +649,101 @@ fun MironLiveSessionScreen(
                         },
                         onQuizCompleted = { qTime, missed ->
                             completedQuizTimes[qTime] = true
-                            if (missed.isNotEmpty()) {
-                                Toast.makeText(
-                                    context,
-                                    "${missed.size} missed — Live Quiz Review arrives in Wave 4!",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                            if (missed.isEmpty()) {
+                                try {
+                                    mediaPlayer.start()
+                                    isPlaying = true
+                                } catch (_: Exception) {}
+                            } else {
+                                val pausedAt = currentTime
+                                try { if (mediaPlayer.isPlaying) mediaPlayer.pause() } catch (_: Exception) {}
+                                isPlaying = false
+                                val (before, _) = extractSurroundingContext(pausedAt)
+                                qaController.openQuizReview(
+                                    missedQuestions = missed,
+                                    contextBefore = before,
+                                    onResume = { resumeLectureFromQa(pausedAt) }
+                                )
                             }
-                            try {
-                                mediaPlayer.start()
-                                isPlaying = true
-                            } catch (_: Exception) {}
                         },
                         onOpenLiveQA = {
-                            Toast.makeText(context, "Live Voice Q&A Co-Pilot arrives in Wave 4!", Toast.LENGTH_SHORT).show()
-                        }
+                            val lesson = activeLesson ?: return@MironStudioStage
+                            val pausedAt = currentTime
+                            try { if (mediaPlayer.isPlaying) mediaPlayer.pause() } catch (_: Exception) {}
+                            isPlaying = false
+                            val (before, _) = extractSurroundingContext(pausedAt)
+                            val cues = parseLessonCues(lesson.cueTimeline)
+                            val snap = resolveStageAtTime(cues, pausedAt, visualAssets, completedQuizTimes.keys)
+                            val diag = snap.activeDiagramAsset?.takeIf { it.assetType == "diagram_svg" }
+                            val blk = snap.activeBlockCue
+                            val blkPageRow = blk?.let { pageBlocks[it.page ?: lesson.pageNumber ?: 1] }
+
+                            when {
+                                diag != null -> {
+                                    val nodeCount = Regex("""data-node=["']([^"']+)["']""")
+                                        .findAll(diag.contentPayload.orEmpty())
+                                        .map { it.groupValues[1] }.distinct().count()
+                                    qaController.openLectureSession(
+                                        contextBefore = before,
+                                        diagramAsset = diag,
+                                        nodeCount = nodeCount,
+                                        onResume = { resumeLectureFromQa(pausedAt) }
+                                    )
+                                }
+                                blk != null && blkPageRow != null -> {
+                                    val resolver = com.linkup.app.ui.reader.BookHtmlBuilder.resolveBookPrefix(
+                                        b.courseCode, b.title, bookMeta?.prefix
+                                    )
+                                    qaController.openBookReview(
+                                        contextBefore = before,
+                                        bookAsset = QaBookAsset(
+                                            bookId = b.id,
+                                            bookTitle = b.title,
+                                            courseCode = b.courseCode.orEmpty(),
+                                            prefix = resolver,
+                                            pageOffset = bookMeta?.pageOffset ?: 0,
+                                            pageNumber = blkPageRow.pageNumber,
+                                            initialBlockIndex = blk.blockIndex,
+                                            blocksJson = blkPageRow.contentJson,
+                                            customCss = bookMeta?.customCss
+                                        ),
+                                        onResume = { resumeLectureFromQa(pausedAt) }
+                                    )
+                                }
+                                else -> {
+                                    qaController.openLectureSession(
+                                        contextBefore = before,
+                                        diagramAsset = null,
+                                        nodeCount = 0,
+                                        onResume = { resumeLectureFromQa(pausedAt) }
+                                    )
+                                }
+                            }
+                        },
+                        isStudioBridging = qaState.isStudioBridging,
+                        bridgeCaption = qaState.bridgeCaption,
+                        onSkipBridge = { qaController.skipBridgeAndResume() }
                     )
                 }
             }
         }
+
+        // Mid-Lecture Live Voice Q&A Overlay (Waves 4 Finale!)
+        MironLiveQaOverlay(
+            state = qaState,
+            t = t,
+            onAskQuestion = { q, forceTour -> qaController.askQuestion(q, forceTour = forceTour) },
+            onSelectDiagramNode = qaController::jumpToDiagramNode,
+            onSelectBookBlock = qaController::jumpToBookBlock,
+            onSelectQuizQuestion = qaController::jumpToQuizQuestion,
+            onSetVisualMode = qaController::setVisualMode,
+            onStopTour = qaController::stopTour,
+            onRetryConnection = qaController::retryConnection,
+            onDoneResume = {
+                val (_, upcoming) = extractSurroundingContext(currentTime)
+                qaController.finishAndResume(upcoming)
+            },
+            onSkipBridge = qaController::skipBridgeAndResume
+        )
     }
 }
