@@ -1393,6 +1393,29 @@ class SupabaseClient(private val storage: SessionStorage) {
             onError(0, e.message ?: "Connection failed.")
         }
     }
+    suspend fun saveMironFlashcards(cards: JSONArray): Result<JSONArray> =
+        rpcRaw("save_miron_flashcards", JSONObject().put("p_cards", cards))
+            .mapCatching { body -> JSONArray(body) }
+
+    suspend fun fetchBoardDrawingPayload(boardId: String): Result<JSONObject> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val enc = URLEncoder.encode(boardId, "UTF-8")
+                val req = baseHeaders(token)
+                    .url("${LinkUpConfig.GATEWAY_BASE}/rest/v1/board_drawings?id=eq.$enc&select=payload&limit=1")
+                    .get()
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Board fetch failed (${res.code})")
+                    val arr = JSONArray(body)
+                    val payload = arr.optJSONObject(0)?.optJSONObject("payload")
+                        ?: throw IllegalStateException("Board asset not found.")
+                    payload
+                }
+            }
+        }
     private suspend fun <T> executeAuthed(block: (token: String) -> T): Result<T> {
         val session = getValidSession()
             ?: return Result.failure(UnauthorizedException())
