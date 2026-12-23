@@ -58,6 +58,8 @@ import com.linkup.app.data.SessionStorage
 import com.linkup.app.data.SupabaseClient
 import com.linkup.app.data.UserProfile
 import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.components.GoldBadge
+import com.linkup.app.ui.components.GoldBadgeSize
 import com.linkup.app.ui.theme.LinkUpIcons
 import com.linkup.app.ui.theme.LinkUpTheme
 import kotlinx.coroutines.delay
@@ -654,7 +656,7 @@ private fun LeaderboardPlayerRow(
                 modifier = Modifier.weight(1f, fill = false)
             )
             if (isPro) {
-                Icon(LinkUpIcons.Crown, contentDescription = "Pro", tint = colors.linkoinGold, modifier = Modifier.size(13.dp))
+                GoldBadge(size = GoldBadgeSize.SM)
             }
             if (!unlistedLabel.isNullOrBlank()) {
                 Text(unlistedLabel, color = Color(0xFFFFAB40), fontSize = 10.5.sp)
