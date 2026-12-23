@@ -97,6 +97,10 @@ data class LinkUpUiState(
     val isMissionControlOpen: Boolean = false,
     val isMironOpen: Boolean = false,
     val mironLaunchPayload: MironLaunchPayload? = null,
+    val isMironLiveOpen: Boolean = false,
+    val isMironLiveMinimized: Boolean = false,
+    val mironLiveInitialBook: BookItem? = null,
+    val mironLiveIsSpeaking: Boolean = false,
     val telegramCallbackMessage: String? = null,
     val telegramCallbackIsError: Boolean = false
 )
@@ -1079,6 +1083,41 @@ conversationId = null,
                 mironLaunchPayload = payload
             )
         }
+    }
+    fun openMironLive(initialBook: BookItem? = null) {
+        telemetry.switchFeature("miron_live")
+        telemetry.logInteraction()
+        _uiState.update {
+            it.copy(
+                isMironLiveOpen = true,
+                isMironLiveMinimized = false,
+                mironLiveInitialBook = initialBook
+            )
+        }
+    }
+
+    fun minimizeMironLive() {
+        _uiState.update { it.copy(isMironLiveMinimized = true) }
+    }
+
+    fun restoreMironLive() {
+        _uiState.update { it.copy(isMironLiveMinimized = false) }
+    }
+
+    fun closeMironLive() {
+        telemetry.switchFeature(_uiState.value.activeTab.id)
+        _uiState.update {
+            it.copy(
+                isMironLiveOpen = false,
+                isMironLiveMinimized = false,
+                mironLiveInitialBook = null,
+                mironLiveIsSpeaking = false
+            )
+        }
+    }
+
+    fun setMironLiveSpeaking(speaking: Boolean) {
+        _uiState.update { it.copy(mironLiveIsSpeaking = speaking) }
     }
     override fun onCleared() {
         super.onCleared()
