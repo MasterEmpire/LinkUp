@@ -10,7 +10,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.mutableIntStateOf
@@ -184,8 +188,9 @@ fun MironStudioStage(
     var isNotesCollapsed by remember { mutableStateOf(false) }
     var isNotesSheetOpen by remember { mutableStateOf(false) }
     var isOutlineOpen by remember { mutableStateOf(false) }
+    var isScrubbing by remember { mutableStateOf(false) }
 
-    // Ghost Auto-Hide Chrome (3.5s inactivity timer while actively playing)
+    // Ghost Auto-Hide Chrome (3.5s inactivity timer while actively playing; pauses during interaction)
     var isChromeVisible by remember { mutableStateOf(true) }
     var inactivityTick by remember { mutableIntStateOf(0) }
     fun pokeChrome() {
@@ -195,13 +200,16 @@ fun MironStudioStage(
     LaunchedEffect(isChromeVisible) {
         onChromeVisibilityChanged?.invoke(isChromeVisible)
     }
-    LaunchedEffect(isPlaying, isBuffering, stageSnap.activeQuizCue, inactivityTick) {
+    LaunchedEffect(isPlaying, isBuffering, stageSnap.activeQuizCue != null) {
         if (stageSnap.activeQuizCue != null) {
             isChromeVisible = false
-            return@LaunchedEffect
-        }
-        if (!isPlaying || isBuffering) {
+        } else if (!isPlaying || isBuffering) {
             isChromeVisible = true
+        }
+    }
+    LaunchedEffect(isPlaying, isBuffering, stageSnap.activeQuizCue != null, isOutlineOpen, isNotesSheetOpen, isScrubbing, isChromeVisible, inactivityTick) {
+        if (!isChromeVisible) return@LaunchedEffect
+        if (stageSnap.activeQuizCue != null || !isPlaying || isBuffering || isOutlineOpen || isNotesSheetOpen || isScrubbing) {
             return@LaunchedEffect
         }
         delay(3500L)
@@ -260,19 +268,35 @@ fun MironStudioStage(
         }
     }
     val toggleChromeTap: () -> Unit = {
-        if (isChromeVisible && isPlaying && !isBuffering) {
+        if (isChromeVisible) {
             isChromeVisible = false
         } else {
             pokeChrome()
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        // --- MAIN STAGE AREA ---
+    val topPad by animateDpAsState(
+        targetValue = if (isChromeVisible) 56.dp else 0.dp,
+        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+        label = "topChromePad"
+    )
+    val dockPaddingTarget = when {
+        !isChromeVisible -> 0.dp
+        sections.isNotEmpty() -> 154.dp
+        else -> 114.dp
+    }
+    val bottomPad by animateDpAsState(
+        targetValue = dockPaddingTarget,
+        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+        label = "bottomChromePad"
+    )
+
+    Box(modifier = modifier.fillMaxSize()) {
+        // --- MAIN STAGE AREA (Smoothly expands/contracts with controls) ---
         Box(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .fillMaxSize()
+                .padding(top = topPad, bottom = bottomPad)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -520,33 +544,42 @@ fun MironStudioStage(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(glyph, color = colors.accentTeal, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(
-                                text = content,
-                                color = colors.textPrimary,
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
-                                maxLines = 4,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(max = 180.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                Text(
+                                    text = content,
+                                    color = colors.textPrimary,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.5.sp
+                                )
+                            }
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(99.dp))
                                     .background(colors.accentTeal.copy(alpha = 0.14f))
                                     .border(1.dp, colors.accentTeal.copy(alpha = 0.35f), RoundedCornerShape(99.dp))
-                                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
+                                Icon(LinkUpIcons.Zap, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(11.dp))
                                 Text(
-                                    "⚡ ${stageSnap.activeBullets.size} ▲",
+                                    "${stageSnap.activeBullets.size}",
                                     color = colors.accentTeal,
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
+                                Icon(LinkUpIcons.ChevronUp, contentDescription = "Expand", tint = colors.accentTeal, modifier = Modifier.size(11.dp))
                             }
-                            IconButton(onClick = { isNotesCollapsed = true }, modifier = Modifier.size(24.dp)) {
+                            IconButton(
+                                onClick = { isNotesCollapsed = true },
+                                modifier = Modifier.size(24.dp)
+                            ) {
                                 Icon(LinkUpIcons.Minus, contentDescription = "Minimize", tint = colors.textSecondary, modifier = Modifier.size(13.dp))
                             }
                         }
@@ -555,16 +588,17 @@ fun MironStudioStage(
             }
         }
 
-        // --- BOTTOM STUDIO TRANSPORT DOCK (Ghost Auto-Hide) ---
+        // --- BOTTOM STUDIO TRANSPORT DOCK (Smooth Ghost Overlay) ---
         AnimatedVisibility(
             visible = isChromeVisible,
-            enter = fadeIn() + slideInVertically { it },
-            exit = fadeOut() + slideOutVertically { it }
+            enter = fadeIn(tween(260)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it },
+            exit = fadeOut(tween(220)) + slideOutVertically(tween(300, easing = FastOutSlowInEasing)) { it },
+            modifier = Modifier.align(Alignment.BottomCenter)
         ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.surface)
+                .background(colors.surface.copy(alpha = 0.96f))
                 .border(0.5.dp, colors.border)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -593,7 +627,10 @@ fun MironStudioStage(
                                     .clip(RoundedCornerShape(99.dp))
                                     .background(if (isActive) colors.accentTeal else colors.bg)
                                     .border(1.dp, if (isActive) colors.accentTeal else colors.border, RoundedCornerShape(99.dp))
-                                    .clickable { onSelectSection(sec) }
+                                    .clickable {
+                                        pokeChrome()
+                                        onSelectSection(sec)
+                                    }
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -621,7 +658,10 @@ fun MironStudioStage(
                     }
                     Spacer(Modifier.width(2.dp))
                     IconButton(
-                        onClick = { isOutlineOpen = true },
+                        onClick = {
+                            pokeChrome()
+                            isOutlineOpen = true
+                        },
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
@@ -633,7 +673,7 @@ fun MironStudioStage(
                 }
             }
 
-            // Tier 2: Precision Scrubber with Quiz Markers
+            // Tier 2: Precision Scrubber with Quiz Markers (Tap + Drag)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -648,14 +688,39 @@ fun MironStudioStage(
                 BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
-                        .height(22.dp)
+                        .height(24.dp)
                         .pointerInput(duration) {
                             detectTapGestures { offset ->
+                                pokeChrome()
                                 if (duration > 0.0) {
                                     val pct = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
                                     onSeek(pct * duration)
                                 }
                             }
+                        }
+                        .pointerInput(duration) {
+                            detectHorizontalDragGestures(
+                                onDragStart = {
+                                    isScrubbing = true
+                                    pokeChrome()
+                                },
+                                onDragEnd = {
+                                    isScrubbing = false
+                                    pokeChrome()
+                                },
+                                onDragCancel = {
+                                    isScrubbing = false
+                                    pokeChrome()
+                                },
+                                onHorizontalDrag = { change, _ ->
+                                    change.consume()
+                                    pokeChrome()
+                                    if (duration > 0.0 && size.width > 0) {
+                                        val pct = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                        onSeek(pct * duration)
+                                    }
+                                }
+                            )
                         },
                     contentAlignment = Alignment.CenterStart
                 ) {
@@ -700,7 +765,10 @@ fun MironStudioStage(
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (ccEnabled) colors.accentTeal.copy(alpha = 0.16f) else colors.bg)
                         .border(1.dp, if (ccEnabled) colors.accentTeal else colors.border, RoundedCornerShape(8.dp))
-                        .clickable { ccEnabled = !ccEnabled }
+                        .clickable {
+                            pokeChrome()
+                            ccEnabled = !ccEnabled
+                        }
                         .padding(horizontal = 9.dp, vertical = 5.dp)
                 ) {
                     Text(
@@ -714,10 +782,13 @@ fun MironStudioStage(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     IconButton(
-                        onClick = { onStepSection(-1) },
+                        onClick = {
+                            pokeChrome()
+                            onStepSection(-1)
+                        },
                         enabled = activeSectionIndex > 0,
                         modifier = Modifier.size(34.dp)
                     ) {
@@ -729,8 +800,24 @@ fun MironStudioStage(
                         )
                     }
 
-                    IconButton(onClick = { onSkip(-10.0) }, modifier = Modifier.size(36.dp)) {
-                        Icon(LinkUpIcons.RotateCcw, contentDescription = "-10s", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                pokeChrome()
+                                onSkip(-10.0)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(LinkUpIcons.RotateCcw, contentDescription = "-10s", tint = colors.textPrimary, modifier = Modifier.size(23.dp))
+                        Text(
+                            "10",
+                            color = colors.textPrimary,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
                     }
 
                     Box(
@@ -739,6 +826,7 @@ fun MironStudioStage(
                             .clip(CircleShape)
                             .background(colors.accentTeal)
                             .bounceClick(enabled = stageSnap.activeQuizCue == null) {
+                                pokeChrome()
                                 if (isStudioBridging && onSkipBridge != null) onSkipBridge()
                                 else onTogglePlay()
                             },
@@ -756,12 +844,31 @@ fun MironStudioStage(
                         }
                     }
 
-                    IconButton(onClick = { onSkip(10.0) }, modifier = Modifier.size(36.dp)) {
-                        Icon(LinkUpIcons.RotateCw, contentDescription = "+10s", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                pokeChrome()
+                                onSkip(10.0)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(LinkUpIcons.RotateClockwise, contentDescription = "+10s", tint = colors.textPrimary, modifier = Modifier.size(23.dp))
+                        Text(
+                            "10",
+                            color = colors.textPrimary,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
                     }
 
                     IconButton(
-                        onClick = { onStepSection(1) },
+                        onClick = {
+                            pokeChrome()
+                            onStepSection(1)
+                        },
                         enabled = activeSectionIndex < sections.lastIndex,
                         modifier = Modifier.size(34.dp)
                     ) {
@@ -779,7 +886,10 @@ fun MironStudioStage(
                         .clip(RoundedCornerShape(8.dp))
                         .background(colors.bg)
                         .border(1.dp, colors.border, RoundedCornerShape(8.dp))
-                        .clickable(onClick = onCycleSpeed)
+                        .clickable {
+                            pokeChrome()
+                            onCycleSpeed()
+                        }
                         .padding(horizontal = 9.dp, vertical = 5.dp)
                 ) {
                     Text(
