@@ -18,6 +18,7 @@ import com.linkup.app.data.LastReadBook
 import com.linkup.app.data.LiveStudySession
 import com.linkup.app.data.SessionStorage
 import com.linkup.app.data.ProfileCompletionStatus
+import com.linkup.app.data.MironLaunchPayload
 import com.linkup.app.data.SuggestedSquadItem
 import com.linkup.app.data.SupabaseClient
 import com.linkup.app.data.SupabaseRealtimeClient
@@ -92,6 +93,8 @@ data class LinkUpUiState(
     val isPremiumOpen: Boolean = false,
     val isObservatoryOpen: Boolean = false,
     val isMissionControlOpen: Boolean = false,
+    val isMironOpen: Boolean = false,
+    val mironLaunchPayload: MironLaunchPayload? = null,
     val telegramCallbackMessage: String? = null,
     val telegramCallbackIsError: Boolean = false
 )
@@ -1031,6 +1034,24 @@ conversationId = null,
         _uiState.update { it.copy(isMissionControlOpen = false) }
         refreshMyProfile()
         refreshProfileTabData(force = false)
+    }
+    fun openMiron(prompt: String? = null, autoSend: Boolean = !prompt.isNullOrBlank()) {
+        telemetry.switchFeature("miron")
+        telemetry.logInteraction()
+        val payload = if (!prompt.isNullOrBlank()) {
+            MironLaunchPayload(text = prompt.trim(), autoSend = autoSend)
+        } else null
+        _uiState.update { it.copy(isMironOpen = true, mironLaunchPayload = payload) }
+    }
+
+    fun closeMiron() {
+        telemetry.switchFeature(_uiState.value.activeTab.id)
+        _uiState.update { it.copy(isMironOpen = false) }
+        refreshMyProfile()
+    }
+
+    fun clearMironLaunchPayload() {
+        _uiState.update { it.copy(mironLaunchPayload = null) }
     }
     override fun onCleared() {
         super.onCleared()
