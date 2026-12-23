@@ -554,3 +554,83 @@ data class PaymentSubmissionItem(
     @SerialName("rejection_reason") val rejectionReason: String? = null,
     @SerialName("created_at") val createdAt: String? = null
 )
+@Serializable
+data class ObservatoryPlayer(
+    val id: String = "",
+    val rank: Int = 0,
+    val name: String = "Scholar",
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("mastery_rating") val masteryRating: Int = 0,
+    @SerialName("is_user") val isUser: Boolean = false,
+    @SerialName("is_pro") val isPro: Boolean = false
+)
+
+@Serializable
+data class ObservatoryStanding(
+    val rank: Int? = null,
+    @SerialName("total_scholars") val totalScholars: Int? = null,
+    val name: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("mastery_rating") val masteryRating: Int = 0,
+    @SerialName("is_top10") val isTop10: Boolean = false,
+    @SerialName("is_hidden") val isHidden: Boolean = false,
+    @SerialName("is_pro") val isPro: Boolean = false
+)
+
+@Serializable
+data class ObservatoryWeeklyBar(
+    val day: String = "",
+    val hours: Double = 0.0,
+    @SerialName("active_seconds") val activeSeconds: Int = 0,
+    @SerialName("is_today") val isToday: Boolean = false
+)
+
+@Serializable
+data class ObservatoryData(
+    @SerialName("mastery_rating") val masteryRating: Int = 0,
+    @SerialName("current_streak") val currentStreak: Int = 0,
+    val leaderboard: List<ObservatoryPlayer> = emptyList(),
+    @SerialName("my_standing") val myStanding: ObservatoryStanding? = null,
+    @SerialName("weekly_velocity") val weeklyVelocity: List<ObservatoryWeeklyBar> = emptyList()
+)
+
+@Serializable
+data class TargetTgGroup(
+    val id: String = "",
+    val title: String? = null,
+    val handle: String = "",
+    val url: String? = null,
+    val reward: Int = 30
+)
+
+@Serializable
+data class ReferralItem(
+    val id: String = "",
+    @SerialName("referee_name") val refereeName: String = "Scholar",
+    @SerialName("referee_username") val refereeUsername: String = "",
+    @SerialName("referee_avatar") val refereeAvatar: String? = null,
+    val status: String = "pending",
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+@Serializable
+data class ReferralMilestoneItem(
+    val tier: Int = 0,
+    @SerialName("duration_label") val durationLabel: String = "",
+    @SerialName("is_unlocked") val isUnlocked: Boolean = false,
+    @SerialName("is_claimed") val isClaimed: Boolean = false
+)
+
+@Serializable
+data class ReferralMilestonesResponse(
+    @SerialName("completed_count") val completedCount: Int = 0,
+    val milestones: List<ReferralMilestoneItem> = emptyList()
+)
+
+@Serializable
+data class StreakMissionData(
+    val target: Int = 7,
+    val current: Int = 0,
+    val reward: Int = 0,
+    val status: String = "in_progress"
+)
