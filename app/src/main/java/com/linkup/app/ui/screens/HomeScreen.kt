@@ -67,6 +67,8 @@ fun HomeScreen(
     t: (String, String) -> String,
     onNavigateTab: (AppTab) -> Unit,
     onOpenMiron: (String?) -> Unit,
+    onOpenPremium: () -> Unit,
+    onOpenAbout: () -> Unit,
     onShowSoonToast: (String) -> Unit
 ) {
     val colors = LinkUpTheme.colors
@@ -454,7 +456,7 @@ fun HomeScreen(
                                 title = t("linkup_premium", "LinkUp Premium"),
                                 desc = t("linkup_premium_desc", "Unlock unlimited Miron AI, Exam Archives, & Audio Stages."),
                                 badge = "PRO",
-                                onClick = { onShowSoonToast("Premium upgrade overlay coming in Phase 2") }
+                                onClick = onOpenPremium
                             )
                         }
                         item {
@@ -463,7 +465,7 @@ fun HomeScreen(
                                 accent = Color(0xFF38BDF8),
                                 title = t("about_us", "Learn About Us"),
                                 desc = t("about_us_desc", "Built by students, for students. Discover the mission behind LinkUp."),
-                                onClick = { onShowSoonToast("Support & About coming in Phase 2") }
+                                onClick = onOpenAbout
                             )
                         }
                     }
