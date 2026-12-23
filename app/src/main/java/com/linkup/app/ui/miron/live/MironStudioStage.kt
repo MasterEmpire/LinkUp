@@ -433,44 +433,17 @@ fun MironStudioStage(
             }
 
             // Spotlight Takeaway Overlay (measures bounds for physical flight to bottom dock)
-            AnimatedVisibility(
-                visible = spotlightBullet != null,
-                enter = fadeIn() + slideInVertically { it / 3 },
-                exit = fadeOut(androidx.compose.animation.core.tween(120)),
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 52.dp)
             ) {
-                spotlightBullet?.let { (idx, rawText) ->
-                    val (glyph, content) = parseBulletGlyphAndContent(rawText)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned { coords ->
-                                spotlightBounds = coords.boundsInRoot()
-                            }
-                            .sleekCard(
-                                shape = RoundedCornerShape(18.dp),
-                                containerColor = colors.surfaceElevated.copy(alpha = 0.97f),
-                                accentGlow = colors.accentTeal
-                            )
-                            .clickable { launchSpotlightFlight() }
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Icon(LinkUpIcons.Zap, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(13.dp))
-                                Text(t("ml_key_takeaway", "KEY TAKEAWAY"), color = colors.accentTeal, fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Text("#${idx + 1}", color = colors.textSecondary, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(glyph, color = colors.accentTeal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(content, color = colors.textPrimary, fontSize = 13.5.sp, lineHeight = 19.sp)
-                        }
-                    }
-                }
+                SpotlightTakeawayHost(
+                    spotlightBullet = spotlightBullet,
+                    eyebrowLabel = t("ml_key_takeaway", "KEY TAKEAWAY"),
+                    onBoundsChanged = { spotlightBounds = it },
+                    onTap = { launchSpotlightFlight() }
+                )
             }
 
             // Bottom Floating Karaoke CC + Live Takeaway Bar
@@ -971,6 +944,49 @@ fun MironStudioStage(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+            }
+        }
+    }
+}
+@Composable
+private fun SpotlightTakeawayHost(
+    spotlightBullet: Pair<Int, String>?,
+    eyebrowLabel: String,
+    onBoundsChanged: (Rect) -> Unit,
+    onTap: () -> Unit
+) {
+    val colors = LinkUpTheme.colors
+    AnimatedVisibility(
+        visible = spotlightBullet != null,
+        enter = fadeIn() + slideInVertically { it / 3 },
+        exit = fadeOut(androidx.compose.animation.core.tween(120))
+    ) {
+        spotlightBullet?.let { (idx, rawText) ->
+            val (glyph, content) = parseBulletGlyphAndContent(rawText)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { coords -> onBoundsChanged(coords.boundsInRoot()) }
+                    .sleekCard(
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = colors.surfaceElevated.copy(alpha = 0.97f),
+                        accentGlow = colors.accentTeal
+                    )
+                    .clickable(onClick = onTap)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(LinkUpIcons.Zap, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(13.dp))
+                        Text(eyebrowLabel, color = colors.accentTeal, fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("#${idx + 1}", color = colors.textSecondary, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(glyph, color = colors.accentTeal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(content, color = colors.textPrimary, fontSize = 13.5.sp, lineHeight = 19.sp)
+                }
             }
         }
     }
