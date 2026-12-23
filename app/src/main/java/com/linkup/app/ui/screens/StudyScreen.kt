@@ -68,6 +68,7 @@ fun StudyScreen(
     t: (String, String) -> String,
     onNavigateTab: (AppTab) -> Unit,
     onOpenMiron: () -> Unit,
+    onOpenMironLive: () -> Unit,
     onOpenBook: (BookItem, Int) -> Unit,
     onOpenExams: () -> Unit,
     onOpenFlashcards: () -> Unit,
@@ -262,7 +263,7 @@ fun StudyScreen(
                                         containerColor = colors.surfaceElevated,
                                         accentGlow = colors.accentTeal.copy(alpha = 0.6f)
                                     )
-                                    .bounceClick { onShowToast("Miron Voice Study arrives in Phase 5") }
+                                    .bounceClick(onClick = onOpenMironLive)
                                     .padding(start = 58.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
