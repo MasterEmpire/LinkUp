@@ -215,6 +215,42 @@ class SessionStorage(context: Context) {
     }
 
     
+    fun saveObservatoryData(userId: String, data: ObservatoryData) {
+        prefs.edit()
+            .putString("linkup_obs_data_$userId", json.encodeToString(data))
+            .putLong("linkup_obs_data_ts_$userId", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun loadObservatoryData(userId: String, maxAgeMs: Long = 2 * 60 * 1000L): Pair<ObservatoryData?, Boolean> {
+        val raw = prefs.getString("linkup_obs_data_$userId", null) ?: return null to false
+        val ts = prefs.getLong("linkup_obs_data_ts_$userId", 0L)
+        return try {
+            val parsed = json.decodeFromString<ObservatoryData>(raw)
+            parsed to ((System.currentTimeMillis() - ts) < maxAgeMs)
+        } catch (_: Exception) {
+            null to false
+        }
+    }
+
+    fun saveTargetTgGroups(groups: List<TargetTgGroup>) {
+        prefs.edit()
+            .putString("linkup_target_tg_groups_v1", json.encodeToString(groups))
+            .putLong("linkup_target_tg_groups_ts_v1", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun loadTargetTgGroups(maxAgeMs: Long = 30 * 60 * 1000L): List<TargetTgGroup>? {
+        val raw = prefs.getString("linkup_target_tg_groups_v1", null) ?: return null
+        val ts = prefs.getLong("linkup_target_tg_groups_ts_v1", 0L)
+        if (System.currentTimeMillis() - ts >= maxAgeMs) return null
+        return try {
+            val list = json.decodeFromString<List<TargetTgGroup>>(raw)
+            list.takeIf { it.isNotEmpty() }
+        } catch (_: Exception) {
+            null
+        }
+    }
 fun clearSession() {
         prefs.edit().remove("auth_session").apply()
     }
