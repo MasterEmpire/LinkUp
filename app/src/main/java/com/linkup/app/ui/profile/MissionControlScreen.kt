@@ -285,7 +285,7 @@ fun MissionControlScreen(
                     MissionTaskCard(
                         iconBg = Color(0xFF29A9EA).copy(alpha = 0.14f),
                         iconTint = Color(0xFF29A9EA),
-                        icon = LinkUpIcons.Send,
+                        icon = LinkUpIcons.TelegramLogo,
                         title = t("mission_secure_identity", "Secure Identity"),
                         subtitle = t("mission_link_phone", "Link & verify your phone"),
                         reward = 50,
@@ -675,7 +675,7 @@ fun MissionControlScreen(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(LinkUpIcons.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                Icon(LinkUpIcons.TelegramLogo, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Telegram", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             }
@@ -693,7 +693,7 @@ fun MissionControlScreen(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(LinkUpIcons.MessageCircle, contentDescription = null, tint = Color(0xFF06090B), modifier = Modifier.size(15.dp))
+                                Icon(LinkUpIcons.WhatsappLogo, contentDescription = null, tint = Color(0xFF06090B), modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("WhatsApp", color = Color(0xFF06090B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             }
