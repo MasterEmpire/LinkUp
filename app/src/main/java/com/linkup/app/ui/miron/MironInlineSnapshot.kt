@@ -74,7 +74,7 @@ internal fun parseInlineSnapshotById(snapshotsJson: String?, snapId: Int): Inlin
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun MironInlineSnapshot(snapshot: InlineSnapshotData) {
+internal fun MironInlineSnapshot(snapshot: InlineSnapshotData) {
     val context = LocalContext.current
     val baseCss = remember {
         try {
