@@ -71,6 +71,8 @@ import com.linkup.app.data.PollData
 import com.linkup.app.data.PollVoteItem
 import com.linkup.app.data.SupabaseClient
 import com.linkup.app.ui.components.SleekBottomSheet
+import com.linkup.app.ui.components.GoldBadge
+import com.linkup.app.ui.components.GoldBadgeSize
 import com.linkup.app.ui.components.SleekModalDialog
 import com.linkup.app.ui.components.SleekPrimaryButton
 import com.linkup.app.ui.components.SleekTextField
@@ -181,7 +183,7 @@ fun ChatBubbleCard(
                     )
                     if (sender.isPro) {
                         Spacer(Modifier.width(4.dp))
-                        Text("★", color = colors.linkoinGold, fontSize = 11.sp)
+                        GoldBadge(size = GoldBadgeSize.SM)
                     }
                     if (sender.role == "owner") {
                         Spacer(Modifier.width(4.dp))
