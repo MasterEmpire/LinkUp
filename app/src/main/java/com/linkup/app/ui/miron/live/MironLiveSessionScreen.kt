@@ -37,6 +37,8 @@ import androidx.compose.runtime.collectAsState
 import kotlin.math.max
 import kotlin.math.min
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -57,6 +59,7 @@ import com.linkup.app.data.AudioLessonFull
 import com.linkup.app.data.AudioLessonStub
 import com.linkup.app.data.BookCache
 import com.linkup.app.ui.components.MironConnectionRing
+import com.linkup.app.ui.components.MironRingState
 import com.linkup.app.ui.components.MironVoiceEqualizer
 import com.linkup.app.data.BookItem
 import com.linkup.app.data.BookPageBlockRow
@@ -529,22 +532,18 @@ fun MironLiveSessionScreen(
                 )
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-        ) {
-            // Header (Ghost Auto-Hide in Studio + MironConnectionRing + Equalizer)
-            AnimatedVisibility(
-                visible = stage != "studio" || isStudioChromeVisible,
-                enter = fadeIn() + slideInVertically { -it },
-                exit = fadeOut() + slideOutVertically { -it }
-            ) {
+        val studioRingState = when {
+            loadingLesson || isBuffering -> MironRingState.CONNECTING
+            qaState.isStudioBridging -> MironRingState.SPEAKING
+            isPlaying -> MironRingState.SPEAKING
+            else -> MironRingState.IDLE
+        }
+
+        val headerBar: @Composable () -> Unit = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.surface.copy(alpha = 0.92f))
+                    .background(colors.surface.copy(alpha = 0.94f))
                     .border(0.5.dp, colors.border)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -555,32 +554,33 @@ fun MironLiveSessionScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (stage != "course_select") {
-                        IconButton(
-                            onClick = {
-                                if (stage == "studio") {
+                    IconButton(
+                        onClick = {
+                            when (stage) {
+                                "studio" -> {
                                     try { if (mediaPlayer.isPlaying) mediaPlayer.pause() } catch (_: Exception) {}
                                     isPlaying = false
                                     stage = "toc_select"
-                                } else if (initialBook != null) {
-                                    onClose()
-                                } else {
-                                    stage = "course_select"
                                 }
-                            },
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(colors.bg.copy(alpha = 0.6f))
-                                .border(1.dp, colors.border, CircleShape)
-                        ) {
-                            Icon(LinkUpIcons.ChevronLeft, contentDescription = "Back", tint = colors.textPrimary, modifier = Modifier.size(18.dp))
-                        }
+                                "toc_select" -> {
+                                    if (initialBook != null) onClose()
+                                    else stage = "course_select"
+                                }
+                                else -> onClose()
+                            }
+                        },
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(colors.bg.copy(alpha = 0.65f))
+                            .border(1.dp, colors.border, CircleShape)
+                    ) {
+                        Icon(LinkUpIcons.ArrowLeft, contentDescription = "Back", tint = colors.textPrimary, modifier = Modifier.size(17.dp))
                     }
 
                     val speakingNow = (isPlaying && !isBuffering) || qaState.isStudioBridging
                     Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                        MironConnectionRing(isConnected = true, size = 40.dp)
+                        MironConnectionRing(ringState = studioRingState, size = 40.dp)
                         AsyncImage(
                             model = LinkUpConfig.MIRON_AVATAR_URL,
                             contentDescription = "Miron",
@@ -611,29 +611,27 @@ fun MironLiveSessionScreen(
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onMinimize,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(colors.bg.copy(alpha = 0.6f))
-                            .border(1.dp, colors.border, CircleShape)
-                    ) {
-                        Icon(LinkUpIcons.Minus, contentDescription = "Minimize", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                    }
-                    IconButton(
-                        onClick = onClose,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(colors.liveRed.copy(alpha = 0.12f))
-                            .border(1.dp, colors.liveRed.copy(alpha = 0.35f), CircleShape)
-                    ) {
-                        Icon(LinkUpIcons.X, contentDescription = "Close", tint = colors.liveRed, modifier = Modifier.size(16.dp))
-                    }
+                IconButton(
+                    onClick = onMinimize,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(colors.bg.copy(alpha = 0.65f))
+                        .border(1.dp, colors.border, CircleShape)
+                ) {
+                    Icon(LinkUpIcons.Minimize2, contentDescription = "Collapse to Orb", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                 }
             }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            if (stage != "studio") {
+                headerBar()
             }
 
             when {
@@ -688,6 +686,7 @@ fun MironLiveSessionScreen(
                 }
                 else -> {
                     val b = selectedBook ?: BookItem(id = activeLesson!!.bookId.orEmpty(), title = "Course")
+                    Box(modifier = Modifier.fillMaxSize()) {
                     MironStudioStage(
                         book = b,
                         customCss = bookMeta?.customCss,
@@ -856,6 +855,16 @@ fun MironLiveSessionScreen(
                         onSkipBridge = { qaController.skipBridgeAndResume() },
                         onChromeVisibilityChanged = { vis -> isStudioChromeVisible = vis }
                     )
+
+                    AnimatedVisibility(
+                        visible = isStudioChromeVisible,
+                        enter = fadeIn(tween(260)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { -it },
+                        exit = fadeOut(tween(220)) + slideOutVertically(tween(300, easing = FastOutSlowInEasing)) { -it },
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    ) {
+                        headerBar()
+                    }
+                    }
                 }
             }
         }
