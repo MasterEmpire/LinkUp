@@ -71,7 +71,11 @@ private data class MathHudState(
     val nextLabel: String = "Next →"
 )
 
-private fun buildMathCanvasOnlyHtml(): String = """
+private fun buildMathCanvasOnlyHtml(initialLessonJson: String? = null): String {
+    val injectedLessonJs = if (!initialLessonJson.isNullOrBlank()) {
+        JSONObject.quote(initialLessonJson)
+    } else "null"
+    return """
 <!DOCTYPE html>
 <html>
 <head>
@@ -517,21 +521,38 @@ function loadPastedJson(rawStr) {
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(function() { recenter(); }).observe(st);
   }
-  loadLesson(PRESETS.nested_expr);
+  var __initRaw = $injectedLessonJs;
+  var __loadedCustom = false;
+  if (__initRaw) {
+    try {
+      var __parsed = JSON.parse(__initRaw);
+      if (__parsed && Array.isArray(__parsed.beats) && __parsed.beats.length) {
+        loadLesson(__parsed);
+        __loadedCustom = true;
+      }
+    } catch (e) {}
+  }
+  if (!__loadedCustom) {
+    loadLesson(PRESETS.nested_expr);
+  }
   requestAnimationFrame(function() { recenter(); });
 })();
 </script>
 </body>
 </html>
 """.trimIndent()
+}
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun MathVisualizerScreen(onClose: () -> Unit) {
-    val htmlDoc = remember { buildMathCanvasOnlyHtml() }
+fun MathVisualizerScreen(
+    initialLessonJson: String? = null,
+    onClose: () -> Unit
+) {
+    val htmlDoc = remember(initialLessonJson) { buildMathCanvasOnlyHtml(initialLessonJson) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var hud by remember { mutableStateOf(MathHudState()) }
-    var showPresets by remember { mutableStateOf(true) }
+    var showPresets by remember { mutableStateOf(initialLessonJson.isNullOrBlank()) }
     var activePresetKey by remember { mutableStateOf("nested_expr") }
     var showPasteModal by remember { mutableStateOf(false) }
     var pasteText by remember { mutableStateOf("") }
