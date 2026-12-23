@@ -634,13 +634,10 @@ fun MironChatScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(CircleShape)
-                                .background(
-                                    Brush.radialGradient(listOf(colors.accentTeal, Color(0xFF0D9488)))
-                                )
                                 .bounceClick(onClick = onVoiceSoonToast),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(LinkUpIcons.Mic, contentDescription = "Live Voice", tint = Color(0xFF06090B), modifier = Modifier.size(18.dp))
+                            com.linkup.app.ui.components.MironVoiceIcon(size = 38.dp)
                         }
                         Box(
                             modifier = Modifier
