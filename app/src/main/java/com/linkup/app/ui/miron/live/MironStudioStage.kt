@@ -85,6 +85,7 @@ import com.linkup.app.ui.components.bounceClick
 import com.linkup.app.ui.components.sleekCard
 import com.linkup.app.ui.theme.LinkUpIcons
 import com.linkup.app.ui.theme.LinkUpTheme
+import com.linkup.app.util.AppDebugLog
 import kotlinx.coroutines.delay
 
 @Composable
@@ -258,6 +259,13 @@ fun MironStudioStage(
             onTogglePlay()
         }
     }
+    val toggleChromeTap: () -> Unit = {
+        if (isChromeVisible && isPlaying && !isBuffering) {
+            isChromeVisible = false
+        } else {
+            pokeChrome()
+        }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         // --- MAIN STAGE AREA ---
@@ -268,14 +276,8 @@ fun MironStudioStage(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
-                ) {
-                    if (isChromeVisible && isPlaying && !isBuffering) {
-                        isChromeVisible = false
-                    } else {
-                        pokeChrome()
-                    }
-                }
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) { toggleChromeTap() }
+                .padding(horizontal = 4.dp, vertical = 4.dp)
         ) {
             val quizCue = stageSnap.activeQuizCue
             val cardData = stageSnap.activeCardData
@@ -287,6 +289,14 @@ fun MironStudioStage(
             }
             val pageRow = requestedPage?.let { rp ->
                 pageBlocks[rp] ?: pageBlocks[(rp + pageOffset).coerceAtLeast(1)]
+            }
+            LaunchedEffect(blockCue?.time, requestedPage, pageRow != null) {
+                if (blockCue != null) {
+                    AppDebugLog.d(
+                        "MironStage",
+                        "BookCue t=${blockCue.time}s rawPg=${blockCue.page} reqPg=$requestedPage foundRow=${pageRow != null} cachedKeys=${pageBlocks.keys.sorted()}"
+                    )
+                }
             }
 
             when {
@@ -316,12 +326,14 @@ fun MironStudioStage(
                                 MironSvgDiagramStage(
                                     asset = diagAsset,
                                     focusedNodeSlug = stageSnap.activeNodeSlug,
+                                    onStageTap = toggleChromeTap,
                                     modifier = Modifier.weight(1f)
                                 )
                             } else {
                                 MironSpecimenImageCard(
                                     asset = diagAsset,
                                     onImageError = { broken -> brokenImageUrls[broken] = true },
+                                    onStageTap = toggleChromeTap,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -330,6 +342,7 @@ fun MironStudioStage(
                             MironSpecimenImageCard(
                                 asset = imgAsset,
                                 onImageError = { broken -> brokenImageUrls[broken] = true },
+                                onStageTap = toggleChromeTap,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -342,6 +355,7 @@ fun MironStudioStage(
                                 pageRow = pageRow,
                                 blockCue = blockCue,
                                 singleBlockOnly = true,
+                                onStageTap = toggleChromeTap,
                                 modifier = Modifier.weight(0.85f)
                             )
                         }
@@ -352,12 +366,14 @@ fun MironStudioStage(
                         MironSvgDiagramStage(
                             asset = diagAsset,
                             focusedNodeSlug = stageSnap.activeNodeSlug,
+                            onStageTap = toggleChromeTap,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
                         MironSpecimenImageCard(
                             asset = diagAsset,
                             onImageError = { broken -> brokenImageUrls[broken] = true },
+                            onStageTap = toggleChromeTap,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -366,6 +382,7 @@ fun MironStudioStage(
                     MironSpecimenImageCard(
                         asset = imgAsset,
                         onImageError = { broken -> brokenImageUrls[broken] = true },
+                        onStageTap = toggleChromeTap,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -377,6 +394,7 @@ fun MironStudioStage(
                         pageOffset = pageOffset,
                         pageRow = pageRow,
                         blockCue = blockCue,
+                        onStageTap = toggleChromeTap,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -390,32 +408,7 @@ fun MironStudioStage(
                 }
             }
 
-            // Stage Mode Chip (top-left)
-            val modeText = when {
-                quizCue != null -> t("ml_badge_checkpoint", "Checkpoint")
-                cardData != null -> if (cardData.mode == "summary") t("ml_badge_recap", "Recap") else t("ml_badge_roadmap", "Roadmap")
-                stageSnap.isDualStage -> t("ml_badge_split", "Split View")
-                pageRow != null -> t("ml_badge_page", "Page {p}").replace("{p}", "${pageRow.pageNumber}")
-                imgAsset != null -> t("ml_badge_specimen", "Specimen")
-                diagAsset != null -> t("ml_badge_diagram", "Diagram")
-                else -> null
-            }
-            if (!modeText.isNullOrBlank()) {
-                Text(
-                    text = modeText.uppercase(),
-                    color = colors.accentTeal,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(colors.bg.copy(alpha = 0.85f))
-                        .border(1.dp, colors.accentTeal.copy(alpha = 0.45f), RoundedCornerShape(99.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
+            // Stage Mode Chip hidden on compact mobile studio (matches Web mobile parity & prevents card collisions)
 
             // Ask Miron HUD Button (top-right)
             if (quizCue == null) {
@@ -514,6 +507,7 @@ fun MironStudioStage(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(horizontal = 6.dp)
                                 .onGloballyPositioned { coords -> dockTargetBounds = coords.boundsInRoot() }
                                 .sleekCard(
                                     shape = RoundedCornerShape(14.dp),
@@ -521,26 +515,37 @@ fun MironStudioStage(
                                     accentGlow = if (landedPulse) colors.accentTeal else colors.accentTeal.copy(alpha = 0.5f)
                                 )
                                 .clickable { isNotesSheetOpen = true }
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(glyph, color = colors.accentTeal, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Text(
                                 text = content,
                                 color = colors.textPrimary,
-                                fontSize = 12.5.sp,
-                                maxLines = 1,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                maxLines = 4,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            Text(
-                                "⚡ ${stageSnap.activeBullets.size}",
-                                color = colors.accentTeal,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(colors.accentTeal.copy(alpha = 0.14f))
+                                    .border(1.dp, colors.accentTeal.copy(alpha = 0.35f), RoundedCornerShape(99.dp))
+                                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    "⚡ ${stageSnap.activeBullets.size} ▲",
+                                    color = colors.accentTeal,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                             IconButton(onClick = { isNotesCollapsed = true }, modifier = Modifier.size(24.dp)) {
                                 Icon(LinkUpIcons.Minus, contentDescription = "Minimize", tint = colors.textSecondary, modifier = Modifier.size(13.dp))
                             }
@@ -614,12 +619,13 @@ fun MironStudioStage(
                             }
                         }
                     }
+                    Spacer(Modifier.width(2.dp))
                     IconButton(
                         onClick = { isOutlineOpen = true },
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(colors.bg)
+                            .background(colors.surfaceElevated)
                             .border(1.dp, colors.border, CircleShape)
                     ) {
                         Icon(LinkUpIcons.List, contentDescription = "Outline", tint = colors.textPrimary, modifier = Modifier.size(15.dp))
