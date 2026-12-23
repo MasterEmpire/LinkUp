@@ -251,6 +251,32 @@ class SessionStorage(context: Context) {
             null
         }
     }
+    fun saveReadyLessonsCatalog(rows: List<AudioLessonStub>) {
+        prefs.edit()
+            .putString("miron_ready_lessons_v1", json.encodeToString(rows))
+            .putLong("miron_ready_lessons_ts_v1", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun loadReadyLessonsCatalog(maxAgeMs: Long = 60 * 60 * 1000L): Pair<List<AudioLessonStub>, Boolean> {
+        val raw = prefs.getString("miron_ready_lessons_v1", null) ?: return emptyList<AudioLessonStub>() to false
+        val ts = prefs.getLong("miron_ready_lessons_ts_v1", 0L)
+        return try {
+            val list = json.decodeFromString<List<AudioLessonStub>>(raw)
+            list to (list.isNotEmpty() && (System.currentTimeMillis() - ts) < maxAgeMs)
+        } catch (_: Exception) {
+            emptyList<AudioLessonStub>() to false
+        }
+    }
+
+    fun saveLectureProgress(progress: MironLectureProgress) {
+        prefs.edit().putString("miron_lecture_progress_v1", json.encodeToString(progress)).apply()
+    }
+
+    fun loadLectureProgress(): MironLectureProgress? {
+        val raw = prefs.getString("miron_lecture_progress_v1", null) ?: return null
+        return try { json.decodeFromString<MironLectureProgress>(raw) } catch (_: Exception) { null }
+    }
 fun clearSession() {
         prefs.edit().remove("auth_session").apply()
     }
