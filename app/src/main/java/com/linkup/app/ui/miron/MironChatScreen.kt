@@ -101,6 +101,9 @@ private data class MironUiMessage(
     val isBroke: Boolean = false,
     val isHighTraffic: Boolean = false,
     val retryText: String? = null,
+    val snapshotsJson: String? = null,
+    val quizzesJson: String? = null,
+    val flashcardsJson: String? = null,
     val uiCommandJson: String? = null,
     val telemetryJson: JSONObject? = null
 )
@@ -126,8 +129,8 @@ fun MironChatScreen(
     t: (String, String) -> String,
     onClearLaunchPayload: () -> Unit,
     onOpenPremium: () -> Unit,
+    onOpenMathLesson: (String) -> Unit,
     onVoiceSoonToast: () -> Unit,
-    onWidgetWave2Toast: (String) -> Unit,
     onClose: () -> Unit
 ) {
     val colors = LinkUpTheme.colors
@@ -146,6 +149,7 @@ fun MironChatScreen(
     var isSidebarOpen by remember { mutableStateOf(false) }
     var copiedId by remember { mutableStateOf<String?>(null) }
     var activeTelemetry by remember { mutableStateOf<JSONObject?>(null) }
+    var activeBoardPayload by remember { mutableStateOf<JSONObject?>(null) }
     var lastHandledPayloadKey by remember { mutableStateOf<Long?>(null) }
 
     val nearBottom by remember {
@@ -177,6 +181,9 @@ fun MironChatScreen(
                             id = row.id,
                             side = if (row.role == "user") "user" else "miron",
                             text = row.text,
+                            snapshotsJson = row.snapshots?.toString(),
+                            quizzesJson = row.quizzes?.toString(),
+                            flashcardsJson = row.flashcards?.toString(),
                             uiCommandJson = row.uiCommand?.toString()
                         )
                     }
@@ -348,9 +355,19 @@ fun MironChatScreen(
                         .put("edge", serverTel?.optJSONObject("edge_ms") ?: JSONObject.NULL)
                         .put("phone", serverTel?.optJSONObject("phone") ?: JSONObject.NULL)
 
+                    val snapshotsArr = doneEvt.optJSONArray("snapshots")
+                    val quizzesArr = doneEvt.optJSONArray("quizzes")
+                    val rawFlashcardsArr = doneEvt.optJSONArray("flashcards")
                     val uiCmdObj = doneEvt.optJSONObject("ui_command")
 
                     scope.launch {
+                        var finalFlashcardsArr = rawFlashcardsArr
+                        if (rawFlashcardsArr != null && rawFlashcardsArr.length() > 0) {
+                            supabase.saveMironFlashcards(rawFlashcardsArr).onSuccess { savedCards ->
+                                if (savedCards.length() > 0) finalFlashcardsArr = savedCards
+                            }
+                        }
+
                         var persistedId = "miron_${System.currentTimeMillis()}"
                         if (!threadId.isNullOrBlank()) {
                             val saveObj = JSONObject()
@@ -359,9 +376,9 @@ fun MironChatScreen(
                                 .put("role", "miron")
                                 .put("text", finalText)
                                 .put("thought_process", JSONObject.NULL)
-                                .put("snapshots", doneEvt.optJSONArray("snapshots") ?: JSONObject.NULL)
-                                .put("quizzes", doneEvt.optJSONArray("quizzes") ?: JSONObject.NULL)
-                                .put("flashcards", doneEvt.optJSONArray("flashcards") ?: JSONObject.NULL)
+                                .put("snapshots", snapshotsArr ?: JSONObject.NULL)
+                                .put("quizzes", quizzesArr ?: JSONObject.NULL)
+                                .put("flashcards", finalFlashcardsArr ?: JSONObject.NULL)
                                 .put("ui_command", uiCmdObj ?: JSONObject.NULL)
                             supabase.insertMironMessage(saveObj).onSuccess { saved ->
                                 persistedId = saved.id
@@ -377,6 +394,9 @@ fun MironChatScreen(
                                 isStreaming = false,
                                 status = null,
                                 statusKind = null,
+                                snapshotsJson = snapshotsArr?.toString(),
+                                quizzesJson = quizzesArr?.toString(),
+                                flashcardsJson = finalFlashcardsArr?.toString(),
                                 uiCommandJson = uiCmdObj?.toString(),
                                 telemetryJson = mergedTel
                             )
@@ -384,6 +404,17 @@ fun MironChatScreen(
                         val uIdx = messages.indexOfFirst { it.id == userTempId }
                         if (uIdx >= 0 && savedUserMsgId != userTempId) {
                             messages[uIdx] = messages[uIdx].copy(id = savedUserMsgId)
+                        }
+
+                        if (uiCmdObj != null) {
+                            val action = uiCmdObj.optString("action", "")
+                            if (action == "draw_flow" || action == "draw") {
+                                activeBoardPayload = uiCmdObj
+                            } else if (action == "open_math_lesson") {
+                                uiCmdObj.optJSONObject("lesson")?.let { lesson ->
+                                    onOpenMathLesson(lesson.toString())
+                                }
+                            }
                         }
                         isTyping = false
                     }
@@ -449,16 +480,39 @@ fun MironChatScreen(
         if (lp.key == lastHandledPayloadKey) return@LaunchedEffect
         lastHandledPayloadKey = lp.key
 
-        val txt = lp.text
-        if (!txt.isNullOrBlank()) {
-            if (lp.autoSend) sendMessage(txt)
-            else input = txt
+        val preloaded = lp.preloadedHistory
+        if (!preloaded.isNullOrEmpty()) {
+            val threadTitle = lp.title ?: "Passage Study"
+            supabase.createMironThread(userId = userId, title = threadTitle, courseCode = lp.courseCode)
+                .onSuccess { created ->
+                    activeThread = created
+                    threads = sortThreads(listOf(created) + threads)
+                    messages.clear()
+                    preloaded.forEachIndexed { idx, item ->
+                        val role = if (item.side == "user") "user" else "miron"
+                        messages.add(MironUiMessage(id = "handoff_${created.id}_$idx", side = role, text = item.text))
+                        supabase.insertMironMessage(
+                            JSONObject()
+                                .put("thread_id", created.id)
+                                .put("user_id", userId)
+                                .put("role", role)
+                                .put("text", item.text)
+                        )
+                    }
+                }
+        } else {
+            val txt = lp.text
+            if (!txt.isNullOrBlank()) {
+                if (lp.autoSend) sendMessage(txt)
+                else input = txt
+            }
         }
         onClearLaunchPayload()
     }
 
     BackHandler {
         when {
+            activeBoardPayload != null -> activeBoardPayload = null
             activeTelemetry != null -> activeTelemetry = null
             isSidebarOpen -> isSidebarOpen = false
             else -> onClose()
@@ -639,10 +693,13 @@ fun MironChatScreen(
                                             if (copiedId == m.id) copiedId = null
                                         }
                                     },
+                                    supabase = supabase,
                                     onOpenPremium = onOpenPremium,
                                     onRetry = { retry -> sendMessage(retry) },
                                     onOpenTelemetry = { tel -> activeTelemetry = tel },
-                                    onWidgetToast = onWidgetWave2Toast
+                                    onOpenBoard = { payload -> activeBoardPayload = payload },
+                                    onOpenMathLesson = onOpenMathLesson,
+                                    onSubmitQuizToMiron = { quizPrompt -> sendMessage(quizPrompt) }
                                 )
                             }
                         }
@@ -730,6 +787,12 @@ fun MironChatScreen(
         }
     }
 
+    activeBoardPayload?.let { boardJson ->
+        InteractiveBoardOverlay(
+            payload = boardJson,
+            onClose = { activeBoardPayload = null }
+        )
+    }
     activeTelemetry?.let { tel ->
         MironTelemetryDialog(
             telemetryJson = tel,
@@ -789,11 +852,14 @@ private fun MironMessageBubble(
     msg: MironUiMessage,
     isCopied: Boolean,
     t: (String, String) -> String,
+    supabase: SupabaseClient,
     onCopy: () -> Unit,
     onOpenPremium: () -> Unit,
     onRetry: (String) -> Unit,
     onOpenTelemetry: (JSONObject) -> Unit,
-    onWidgetToast: (String) -> Unit
+    onOpenBoard: (JSONObject) -> Unit,
+    onOpenMathLesson: (String) -> Unit,
+    onSubmitQuizToMiron: (String) -> Unit
 ) {
     val colors = LinkUpTheme.colors
 
@@ -934,6 +1000,7 @@ private fun MironMessageBubble(
             }
         }
 
+        var flashcardRendered = false
         if (msg.text.isNotBlank()) {
             val tagRegex = Regex("""(\[SNAPSHOT_\d+]|\[QUIZ_\d+]|\[BOARD_[a-zA-Z0-9_\-]+]|\[FLASHCARD_\d+])""")
             val parts = msg.text.split(tagRegex)
@@ -948,25 +1015,89 @@ private fun MironMessageBubble(
                 }
                 if (idx < tags.size) {
                     val tag = tags[idx]
-                    val (label, icon) = when {
-                        tag.startsWith("[QUIZ_") -> "Interactive Quiz" to LinkUpIcons.HelpCircle
-                        tag.startsWith("[FLASHCARD_") -> "Flashcard Deck" to LinkUpIcons.Bookmark
-                        tag.startsWith("[SNAPSHOT_") -> "Textbook Snapshot" to LinkUpIcons.FileText
-                        else -> "Diagram Board" to LinkUpIcons.Layers
+                    when {
+                        tag.startsWith("[BOARD_") -> {
+                            val boardId = tag.removePrefix("[BOARD_").removeSuffix("]")
+                            InlineBoardTriggerButton(
+                                boardId = boardId,
+                                supabase = supabase,
+                                t = t,
+                                onOpenBoard = onOpenBoard
+                            )
+                        }
+                        tag.startsWith("[QUIZ_") -> {
+                            val qId = tag.removePrefix("[QUIZ_").removeSuffix("]").toIntOrNull()
+                            val quizData = qId?.let { parseInlineQuizById(msg.quizzesJson, it) }
+                            if (quizData != null) {
+                                MironInlineQuiz(
+                                    quiz = quizData,
+                                    supabase = supabase,
+                                    t = t,
+                                    onSubmitToMiron = onSubmitQuizToMiron
+                                )
+                            }
+                        }
+                        tag.startsWith("[FLASHCARD_") -> {
+                            if (!flashcardRendered && !msg.flashcardsJson.isNullOrBlank()) {
+                                flashcardRendered = true
+                                MironInlineFlashcards(
+                                    flashcardsJson = msg.flashcardsJson,
+                                    supabase = supabase,
+                                    t = t
+                                )
+                            }
+                        }
+                        tag.startsWith("[SNAPSHOT_") -> {
+                            val sId = tag.removePrefix("[SNAPSHOT_").removeSuffix("]").toIntOrNull()
+                            val snapData = sId?.let { parseInlineSnapshotById(msg.snapshotsJson, it) }
+                            if (snapData != null) {
+                                MironInlineSnapshot(snapshot = snapData)
+                            }
+                        }
                     }
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(colors.accentTeal.copy(alpha = 0.1f))
-                            .border(1.dp, colors.accentTeal.copy(alpha = 0.38f), RoundedCornerShape(12.dp))
-                            .bounceClick { onWidgetToast(label) }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(icon, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(16.dp))
-                        Text("$label (Wave 2)", color = colors.accentTeal, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                }
+            }
+        }
+
+        if (!flashcardRendered && !msg.isStreaming && !msg.flashcardsJson.isNullOrBlank()) {
+            MironInlineFlashcards(
+                flashcardsJson = msg.flashcardsJson,
+                supabase = supabase,
+                t = t
+            )
+        }
+
+        if (!msg.isStreaming && !msg.uiCommandJson.isNullOrBlank()) {
+            val mathLesson = remember(msg.uiCommandJson) {
+                try {
+                    val cmd = JSONObject(msg.uiCommandJson)
+                    if (cmd.optString("action", "") == "open_math_lesson") cmd.optJSONObject("lesson") else null
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            mathLesson?.let { lesson ->
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.accentTeal.copy(alpha = 0.14f))
+                        .border(1.dp, colors.accentTeal.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .bounceClick { onOpenMathLesson(lesson.toString()) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(LinkUpIcons.Calculator, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = lesson.optString("title", "Open Step-by-Step Board"),
+                        color = colors.accentTeal,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Icon(LinkUpIcons.ExternalLink, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(14.dp))
                 }
             }
         }
