@@ -213,6 +213,57 @@ class SessionStorage(context: Context) {
         if (System.currentTimeMillis() - ts >= maxAgeMs) return null
         return try { json.decodeFromString<MembershipQuoteResponse>(raw) } catch (_: Exception) { null }
     }
+    fun saveProfileCompletion(userId: String, status: ProfileCompletionStatus) {
+        prefs.edit().putString("linkup_profile_comp_$userId", json.encodeToString(status)).apply()
+    }
+
+    fun loadProfileCompletion(userId: String): ProfileCompletionStatus? {
+        val raw = prefs.getString("linkup_profile_comp_$userId", null) ?: return null
+        return try { json.decodeFromString<ProfileCompletionStatus>(raw) } catch (_: Exception) { null }
+    }
+
+    fun saveObservatoryRating(userId: String, rating: Int) {
+        prefs.edit()
+            .putInt("linkup_obs_rating_$userId", rating)
+            .putLong("linkup_obs_rating_ts_$userId", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun loadObservatoryRating(userId: String, maxAgeMs: Long = 5 * 60 * 1000L): Pair<Int?, Boolean> {
+        val key = "linkup_obs_rating_$userId"
+        if (!prefs.contains(key)) return null to false
+        val value = prefs.getInt(key, 0)
+        val ts = prefs.getLong("linkup_obs_rating_ts_$userId", 0L)
+        return value to ((System.currentTimeMillis() - ts) < maxAgeMs)
+    }
+
+    fun savePaymentMethods(methods: PaymentMethodsResponse) {
+        prefs.edit()
+            .putString("linkup_payment_methods_v1", json.encodeToString(methods))
+            .putLong("linkup_payment_methods_ts_v1", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun loadPaymentMethods(maxAgeMs: Long = 15 * 60 * 1000L): PaymentMethodsResponse? {
+        val raw = prefs.getString("linkup_payment_methods_v1", null) ?: return null
+        val ts = prefs.getLong("linkup_payment_methods_ts_v1", 0L)
+        if (System.currentTimeMillis() - ts >= maxAgeMs) return null
+        return try { json.decodeFromString<PaymentMethodsResponse>(raw) } catch (_: Exception) { null }
+    }
+
+    fun saveMembershipQuote(quote: MembershipQuoteResponse) {
+        prefs.edit()
+            .putString("linkup_membership_quote_v1", json.encodeToString(quote))
+            .putLong("linkup_membership_quote_ts_v1", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun loadMembershipQuote(maxAgeMs: Long = 15 * 60 * 1000L): MembershipQuoteResponse? {
+        val raw = prefs.getString("linkup_membership_quote_v1", null) ?: return null
+        val ts = prefs.getLong("linkup_membership_quote_ts_v1", 0L)
+        if (System.currentTimeMillis() - ts >= maxAgeMs) return null
+        return try { json.decodeFromString<MembershipQuoteResponse>(raw) } catch (_: Exception) { null }
+    }
 fun clearSession() {
         prefs.edit().remove("auth_session").apply()
     }
