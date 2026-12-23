@@ -810,4 +810,96 @@ object LinkUpIcons {
             drawCircle(12f, 13f, 4f)
         }
     }
+    val EyeOff: ImageVector by lazy {
+        lucide("EyeOff") {
+            moveTo(17.94f, 17.94f); arcTo(10.07f, 10.07f, 0f, false, true, 12f, 20f)
+            curveTo(5f, 20f, 1f, 12f, 1f, 12f); arcTo(18.45f, 18.45f, 0f, false, true, 6.06f, 6.06f)
+            moveTo(9.9f, 4.24f); arcTo(9.12f, 9.12f, 0f, false, true, 12f, 4f)
+            curveTo(19f, 4f, 23f, 12f, 23f, 12f); arcTo(18.5f, 18.5f, 0f, false, true, 20.84f, 15.19f)
+            moveTo(1f, 1f); lineTo(23f, 23f)
+        }
+    }
+
+    val Mail: ImageVector by lazy {
+        lucide("Mail") {
+            drawRoundRect(2f, 4f, 20f, 16f, 2f)
+            moveTo(22f, 6f); lineTo(12f, 13f); lineTo(2f, 6f)
+        }
+    }
+
+    val Palette: ImageVector by lazy {
+        lucide("Palette") {
+            drawCircle(12f, 12f, 10f)
+            drawCircle(8.5f, 10f, 1f)
+            drawCircle(12f, 7.5f, 1f)
+            drawCircle(15.5f, 10f, 1f)
+            drawCircle(9.5f, 14.5f, 1f)
+        }
+    }
+
+    val Trophy: ImageVector by lazy {
+        lucide("Trophy") {
+            moveTo(6f, 9f); lineTo(6f, 4f); lineTo(18f, 4f); lineTo(18f, 9f)
+            arcTo(6f, 6f, 0f, false, true, 6f, 9f)
+            moveTo(6f, 6f); lineTo(3f, 6f); lineTo(3f, 8f); arcTo(3f, 3f, 0f, false, false, 6f, 11f)
+            moveTo(18f, 6f); lineTo(21f, 6f); lineTo(21f, 8f); arcTo(3f, 3f, 0f, false, true, 18f, 11f)
+            moveTo(12f, 15f); lineTo(12f, 19f)
+            moveTo(8f, 20f); lineTo(16f, 20f)
+        }
+    }
+
+    val Hourglass: ImageVector by lazy {
+        lucide("Hourglass") {
+            moveTo(5f, 2f); lineTo(19f, 2f)
+            moveTo(5f, 22f); lineTo(19f, 22f)
+            moveTo(6f, 2f); lineTo(6f, 6f); lineTo(12f, 12f); lineTo(18f, 6f); lineTo(18f, 2f)
+            moveTo(6f, 22f); lineTo(6f, 18f); lineTo(12f, 12f); lineTo(18f, 18f); lineTo(18f, 22f)
+        }
+    }
+
+    val ImageIcon: ImageVector by lazy {
+        lucide("Image") {
+            drawRoundRect(3f, 3f, 18f, 18f, 2f)
+            drawCircle(8.5f, 8.5f, 1.5f)
+            moveTo(21f, 15f); lineTo(16f, 10f); lineTo(5f, 21f)
+        }
+    }
+
+    val ExternalLink: ImageVector by lazy {
+        lucide("ExternalLink") {
+            moveTo(18f, 13f); lineTo(18f, 19f); arcTo(2f, 2f, 0f, false, true, 16f, 21f)
+            lineTo(5f, 21f); arcTo(2f, 2f, 0f, false, true, 3f, 19f)
+            lineTo(3f, 8f); arcTo(2f, 2f, 0f, false, true, 5f, 6f); lineTo(11f, 6f)
+            moveTo(15f, 3f); lineTo(21f, 3f); lineTo(21f, 9f)
+            moveTo(10f, 14f); lineTo(21f, 3f)
+        }
+    }
+
+    val ZoomIn: ImageVector by lazy {
+        lucide("ZoomIn") {
+            drawCircle(11f, 11f, 8f)
+            moveTo(21f, 21f); lineTo(16.65f, 16.65f)
+            moveTo(11f, 8f); lineTo(11f, 14f)
+            moveTo(8f, 11f); lineTo(14f, 11f)
+        }
+    }
+
+    val ZoomOut: ImageVector by lazy {
+        lucide("ZoomOut") {
+            drawCircle(11f, 11f, 8f)
+            moveTo(21f, 21f); lineTo(16.65f, 16.65f)
+            moveTo(8f, 11f); lineTo(14f, 11f)
+        }
+    }
+
+    val Camera: ImageVector by lazy {
+        lucide("Camera") {
+            moveTo(23f, 19f); arcTo(2f, 2f, 0f, false, true, 21f, 21f); lineTo(3f, 21f)
+            arcTo(2f, 2f, 0f, false, true, 1f, 19f); lineTo(1f, 8f)
+            arcTo(2f, 2f, 0f, false, true, 3f, 6f); lineTo(7f, 6f); lineTo(9f, 3f)
+            lineTo(15f, 3f); lineTo(17f, 6f); lineTo(21f, 6f)
+            arcTo(2f, 2f, 0f, false, true, 23f, 8f); close()
+            drawCircle(12f, 13f, 4f)
+        }
+    }
 }
