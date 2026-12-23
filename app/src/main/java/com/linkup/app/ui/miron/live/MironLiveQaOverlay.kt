@@ -53,6 +53,8 @@ import coil.compose.AsyncImage
 import com.linkup.app.data.LinkUpConfig
 import com.linkup.app.ui.components.bounceClick
 import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.components.MironConnectionRing
+import com.linkup.app.ui.components.MironVoiceEqualizer
 import com.linkup.app.ui.theme.LinkUpIcons
 import com.linkup.app.ui.theme.LinkUpTheme
 
@@ -105,11 +107,11 @@ fun MironLiveQaOverlay(
     }
 
     val showQuizStage = state.qaMode == "quiz_review" && state.quizQuestions.isNotEmpty()
-    val showBookStage = state.qaMode == "book_review" && state.bookAsset != null
-    val showDiagramStage = !showQuizStage && !showBookStage && state.diagramAsset != null &&
+    val showHtmlCardStage = !showQuizStage && state.activeVisual != null && state.visualMode == "card"
+    val showBookStage = !showQuizStage && !showHtmlCardStage && state.qaMode == "book_review" && state.bookAsset != null &&
+        (state.visualMode == "book" || state.visualMode != "diagram")
+    val showDiagramStage = !showQuizStage && !showBookStage && !showHtmlCardStage && state.diagramAsset != null &&
         (state.visualMode == "diagram" || state.activeVisual == null)
-    val showHtmlCardStage = !showQuizStage && !showBookStage && !showDiagramStage &&
-        state.activeVisual != null && state.visualMode == "card"
 
     val statusLabel = when {
         isBridging -> t("ml_qa_returning", "Returning to lesson...")
@@ -146,19 +148,20 @@ fun MironLiveQaOverlay(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                AsyncImage(
-                    model = LinkUpConfig.MIRON_AVATAR_URL,
-                    contentDescription = "Miron",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .border(
-                            2.dp,
-                            if (state.connectionState == "ready" || isSpeaking) colors.accentTeal else colors.warning,
-                            CircleShape
-                        )
-                )
+                Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    MironConnectionRing(
+                        isConnected = state.connectionState == "ready" || isSpeaking,
+                        size = 44.dp
+                    )
+                    AsyncImage(
+                        model = LinkUpConfig.MIRON_AVATAR_URL,
+                        contentDescription = "Miron",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                    )
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
@@ -321,6 +324,23 @@ fun MironLiveQaOverlay(
                                     .clickable { onSetVisualMode("card") }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             )
+                        }
+                        if (state.bookAsset != null && !showBookStage) {
+                            Text(
+                                text = t("ml_badge_page", "Page {p}").replace("{p}", "${state.bookAsset.pageNumber}"),
+                                color = colors.accentTeal,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(colors.surface)
+                                    .border(1.dp, colors.accentTeal.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                                    .clickable { onSetVisualMode("book") }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                        if (isSpeaking) {
+                            MironVoiceEqualizer(isSpeaking = true, barColor = colors.accentTeal)
                         }
                         Box(
                             modifier = Modifier
