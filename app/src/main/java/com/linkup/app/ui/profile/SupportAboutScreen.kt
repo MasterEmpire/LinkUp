@@ -143,7 +143,7 @@ fun SupportAboutScreen(
                 )
 
                 ContactChannelCard(
-                    icon = LinkUpIcons.Send,
+                    icon = LinkUpIcons.TelegramLogo,
                     iconTint = Color(0xFF29A9EA),
                     title = t("sup_comm_tg", "Official Community & Discussion"),
                     subtitle = "t.me/link_up_official",
