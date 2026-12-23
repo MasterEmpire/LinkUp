@@ -539,10 +539,10 @@ fun PremiumUpgradeScreen(
                                 accs.cbe?.accountNumber?.takeIf { it.isNotBlank() }?.let { cbeNum ->
                                     BankAccountCard(
                                         accent = CbeAccent,
-                                        logoUrl = accs.cbe.iconUrl?.takeIf { it.isNotBlank() } ?: LinkUpConfig.CBE_LOGO_URL,
-                                        bankTitle = accs.cbe.bankName?.takeIf { it.isNotBlank() } ?: "Commercial Bank of Ethiopia",
+                                        logoUrl = accs.cbe?.iconUrl?.takeIf { it.isNotBlank() } ?: LinkUpConfig.CBE_LOGO_URL,
+                                        bankTitle = accs.cbe?.bankName?.takeIf { it.isNotBlank() } ?: "Commercial Bank of Ethiopia",
                                         holderLabel = "Account Holder:",
-                                        holderName = accs.cbe.accountName?.takeIf { it.isNotBlank() } ?: "LinkUp",
+                                        holderName = accs.cbe?.accountName?.takeIf { it.isNotBlank() } ?: "LinkUp",
                                         numberTag = "ACCOUNT NUMBER",
                                         numberValue = cbeNum,
                                         isCopied = copiedKey == "cbe",
@@ -553,10 +553,10 @@ fun PremiumUpgradeScreen(
                                 accs.telebirr?.phoneNumber?.takeIf { it.isNotBlank() }?.let { tbNum ->
                                     BankAccountCard(
                                         accent = TelebirrAccent,
-                                        logoUrl = accs.telebirr.iconUrl?.takeIf { it.isNotBlank() } ?: LinkUpConfig.TELEBIRR_LOGO_URL,
+                                        logoUrl = accs.telebirr?.iconUrl?.takeIf { it.isNotBlank() } ?: LinkUpConfig.TELEBIRR_LOGO_URL,
                                         bankTitle = "Telebirr SuperApp",
                                         holderLabel = "Receiver Name:",
-                                        holderName = accs.telebirr.accountName?.takeIf { it.isNotBlank() } ?: "LinkUp",
+                                        holderName = accs.telebirr?.accountName?.takeIf { it.isNotBlank() } ?: "LinkUp",
                                         numberTag = "PHONE NUMBER",
                                         numberValue = tbNum,
                                         isCopied = copiedKey == "telebirr",
