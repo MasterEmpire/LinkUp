@@ -407,44 +407,183 @@ fun parseBulletGlyphAndContent(raw: String): Pair<String, String> {
     return "—" to trimmed
 }
 
+private fun ensureBlockJsonArray(blocksJson: JsonElement?): JSONArray {
+    if (blocksJson == null) return JSONArray()
+    val raw = when (blocksJson) {
+        is JsonArray -> blocksJson.toString()
+        is JsonObject -> blocksJson.toString()
+        is JsonPrimitive -> blocksJson.content
+        else -> return JSONArray()
+    }.trim()
+    if (raw.isEmpty()) return JSONArray()
+    return try {
+        when {
+            raw.startsWith("[") -> JSONArray(raw)
+            raw.startsWith("{") -> {
+                val obj = JSONObject(raw)
+                obj.optJSONArray("content")
+                    ?: obj.optJSONArray("blocks")
+                    ?: JSONArray().put(obj)
+            }
+            else -> JSONArray().put(JSONObject().put("type", "paragraph").put("body", raw))
+        }
+    } catch (_: Exception) {
+        JSONArray()
+    }
+}
+
+private fun normalizeQuoteForMatch(str: String?): String {
+    if (str.isNullOrEmpty()) return ""
+    return str
+        .replace(Regex("[\\u200B\\u200C\\u200D\\u2060\\uFEFF]"), "")
+        .replace(Regex("[\\u201C\\u201D]"), "\"")
+        .replace(Regex("[\\u2018\\u2019]"), "'")
+        .replace(Regex("[\\u2013\\u2014]"), "-")
+        .replace('\u00A0', ' ')
+        .replace(Regex("\\s+"), " ")
+        .trim()
+}
+
+private fun buildFlexiblePhraseRegex(phrase: String): Regex? {
+    val tokens = normalizeQuoteForMatch(phrase).split(" ").filter { it.isNotBlank() }
+    if (tokens.isEmpty()) return null
+    val escaped = tokens.map { tok ->
+        Regex.escape(tok)
+            .replace("\"", """["\u201C\u201D]""")
+            .replace("'", """['\u2018\u2019]""")
+            .replace("-", """[-\u2013\u2014]""")
+    }
+    return try {
+        Regex(escaped.joinToString("""(?:<[^>]+>|\s)+"""), RegexOption.IGNORE_CASE)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun extractBlockPlainText(blk: JSONObject?): String {
+    if (blk == null) return ""
+    val body = blk.optString("body", "")
+    if (body.isNotBlank()) return body
+    val items = blk.optJSONArray("items") ?: return ""
+    return (0 until items.length()).mapNotNull { i ->
+        val it = items.opt(i)
+        if (it is JSONObject) it.optString("text", "") else it?.toString()
+    }.filter { it.isNotBlank() }.joinToString(" ")
+}
+
+fun applyLiveHighlightWithIndex(
+    blocksJson: JsonElement?,
+    blockIndex: Int,
+    phrase: String?,
+    sentenceIndex: Int?,
+    autoLocateBlock: Boolean = false
+): Pair<JsonElement?, Int> {
+    val arr = ensureBlockJsonArray(blocksJson)
+    if (arr.length() == 0) return blocksJson to blockIndex
+
+    return try {
+        var effectiveIdx = blockIndex
+        val normPhrase = normalizeQuoteForMatch(phrase).lowercase()
+        val flexRe = if (!phrase.isNullOrBlank()) buildFlexiblePhraseRegex(phrase) else null
+
+        if (autoLocateBlock && normPhrase.isNotEmpty()) {
+            fun matchesBlock(blk: JSONObject?): Boolean {
+                val rawTxt = extractBlockPlainText(blk)
+                if (rawTxt.isBlank()) return false
+                val normTxt = normalizeQuoteForMatch(rawTxt).lowercase()
+                val strippedTxt = normalizeQuoteForMatch(rawTxt.replace(Regex("<[^>]+>"), " ")).lowercase()
+                return normTxt.contains(normPhrase) || strippedTxt.contains(normPhrase) || (flexRe?.containsMatchIn(rawTxt) == true)
+            }
+            val curOk = effectiveIdx in 0 until arr.length() && matchesBlock(arr.optJSONObject(effectiveIdx))
+            if (!curOk) {
+                for (i in 0 until arr.length()) {
+                    if (matchesBlock(arr.optJSONObject(i))) {
+                        effectiveIdx = i
+                        break
+                    }
+                }
+            }
+        }
+
+        if (effectiveIdx in 0 until arr.length()) {
+            val b = arr.optJSONObject(effectiveIdx)
+            if (b != null) {
+                val body = b.optString("body", "")
+                val items = b.optJSONArray("items")
+                if (!phrase.isNullOrBlank()) {
+                    if (body.isNotBlank()) {
+                        val lowerPhrase = phrase.lowercase()
+                        val matches = Regex("""[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$""").findAll(body).map { it.value }.toMutableList()
+                        var hitSentence = false
+                        for (i in matches.indices) {
+                            val s = matches[i]
+                            val sNorm = normalizeQuoteForMatch(s.replace(Regex("<[^>]+>"), " ")).lowercase()
+                            if (s.lowercase().contains(lowerPhrase) || sNorm.contains(normPhrase) || (flexRe?.containsMatchIn(s) == true)) {
+                                matches[i] = "<mark class=\"miron-active-sentence\">${s.trim()}</mark>${if (s.endsWith(" ")) " " else ""}"
+                                hitSentence = true
+                                break
+                            }
+                        }
+                        if (hitSentence) {
+                            b.put("body", matches.joinToString(""))
+                        } else {
+                            val idx = body.indexOf(phrase, ignoreCase = true)
+                            if (idx >= 0) {
+                                val actual = body.substring(idx, idx + phrase.length)
+                                b.put("body", body.substring(0, idx) + "<mark class=\"miron-active-sentence\">$actual</mark>" + body.substring(idx + phrase.length))
+                            } else if (flexRe != null) {
+                                val m = flexRe.find(body)
+                                if (m != null) {
+                                    b.put("body", body.substring(0, m.range.first) + "<mark class=\"miron-active-sentence\">${m.value}</mark>" + body.substring(m.range.last + 1))
+                                }
+                            }
+                        }
+                    } else if (items != null) {
+                        val lowerPhrase = phrase.lowercase()
+                        for (i in 0 until items.length()) {
+                            val rawItem = items.opt(i)
+                            val itemObj = rawItem as? JSONObject
+                            val txt = itemObj?.optString("text", "") ?: rawItem?.toString().orEmpty()
+                            val tNorm = normalizeQuoteForMatch(txt.replace(Regex("<[^>]+>"), " ")).lowercase()
+                            if (txt.isNotBlank() && (txt.lowercase().contains(lowerPhrase) || tNorm.contains(normPhrase) || (flexRe?.containsMatchIn(txt) == true))) {
+                                val hl = "<mark class=\"miron-active-sentence\">$txt</mark>"
+                                if (itemObj != null) itemObj.put("text", hl) else items.put(i, hl)
+                                break
+                            }
+                        }
+                    }
+                } else if (sentenceIndex != null) {
+                    if (body.isNotBlank()) {
+                        val matches = Regex("""[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$""").findAll(body).map { it.value }.toMutableList()
+                        if (sentenceIndex in matches.indices) {
+                            val s = matches[sentenceIndex]
+                            matches[sentenceIndex] = "<mark class=\"miron-active-sentence\">${s.trim()}</mark>${if (s.endsWith(" ")) " " else ""}"
+                            b.put("body", matches.joinToString(""))
+                        }
+                    } else if (items != null && sentenceIndex in 0 until items.length()) {
+                        val rawItem = items.opt(sentenceIndex)
+                        val itemObj = rawItem as? JSONObject
+                        val txt = itemObj?.optString("text", "") ?: rawItem?.toString().orEmpty()
+                        if (txt.isNotBlank()) {
+                            val hl = "<mark class=\"miron-active-sentence\">$txt</mark>"
+                            if (itemObj != null) itemObj.put("text", hl) else items.put(sentenceIndex, hl)
+                        }
+                    }
+                }
+            }
+        }
+        cueJsonParser.parseToJsonElement(arr.toString()).jsonArray to effectiveIdx
+    } catch (_: Exception) {
+        blocksJson to blockIndex
+    }
+}
+
 fun applyLiveHighlightToBlocks(
     blocksJson: JsonElement?,
     blockIndex: Int,
     phrase: String?,
     sentenceIndex: Int?
-): JsonElement? {
-    val arrStr = when (blocksJson) {
-        is JsonArray -> blocksJson.toString()
-        is JsonPrimitive -> blocksJson.content
-        else -> return blocksJson
-    }
-    return try {
-        val arr = JSONArray(arrStr)
-        if (blockIndex in 0 until arr.length()) {
-            val b = arr.optJSONObject(blockIndex)
-            if (b != null) {
-                val body = b.optString("body", "")
-                if (!phrase.isNullOrBlank() && body.isNotBlank()) {
-                    val idx = body.indexOf(phrase, ignoreCase = true)
-                    if (idx >= 0) {
-                        val actual = body.substring(idx, idx + phrase.length)
-                        b.put("body", body.substring(0, idx) + "<mark class=\"miron-active-sentence\">$actual</mark>" + body.substring(idx + phrase.length))
-                    }
-                } else if (sentenceIndex != null && body.isNotBlank()) {
-                    val matches = Regex("""[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$""").findAll(body).map { it.value }.toMutableList()
-                    if (sentenceIndex in matches.indices) {
-                        val s = matches[sentenceIndex]
-                        matches[sentenceIndex] = "<mark class=\"miron-active-sentence\">${s.trim()}</mark>${if (s.endsWith(" ")) " " else ""}"
-                        b.put("body", matches.joinToString(""))
-                    }
-                }
-            }
-        }
-        cueJsonParser.parseToJsonElement(arr.toString()).jsonArray
-    } catch (_: Exception) {
-        blocksJson
-    }
-}
+): JsonElement? = applyLiveHighlightWithIndex(blocksJson, blockIndex, phrase, sentenceIndex, autoLocateBlock = false).first
 
 fun buildLessonPlaylist(
     lessons: List<AudioLessonFull>
