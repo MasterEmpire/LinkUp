@@ -365,31 +365,50 @@ fun MironQaWhiteboardWebView(
 ) {
     val colors = LinkUpTheme.colors
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    val webBgInt = if (colors.isDark) android.graphics.Color.parseColor("#0B1220") else android.graphics.Color.parseColor("#F8FAFC")
 
     val docHtml = remember(visual.key, visual.html, colors.isDark) {
         val stripped = visual.html
             .replace(Regex("""<script\b[\s\S]*?</script>""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\son[a-z]+\s*=\s*(['"])[\s\S]*?\1""", RegexOption.IGNORE_CASE), "")
-        val bg = if (colors.isDark) "#0B1220" else "#F8FAFC"
-        val cardBg = if (colors.isDark) "#111827" else "#FFFFFF"
-        val text = if (colors.isDark) "#F8FAFC" else "#0F172A"
-        val border = if (colors.isDark) "#1E293B" else "#E2E8F0"
+        val bg = if (colors.isDark) "#0b1220" else "#f8fafc"
+        val cardBg = if (colors.isDark) "#111827" else "#ffffff"
+        val text = if (colors.isDark) "#f8fafc" else "#0f172a"
+        val muted = if (colors.isDark) "#94a3b8" else "#475569"
+        val border = if (colors.isDark) "#1e293b" else "#e2e8f0"
         """
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&family=Poppins:wght@400;500;600;700&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet" />
 <style>
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 12px; background: $bg; color: $text; font-family: sans-serif; line-height: 1.5; }
-  svg, img, table { max-width: 100% !important; height: auto; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100%;
+    background: $bg;
+    color: $text;
+    font-family: 'Poppins', 'Noto Sans Ethiopic', -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .qa-vis-root { width: 100%; max-width: 740px; margin: 0 auto; line-height: 1.5; }
+  svg, img, table, pre, code { max-width: 100% !important; height: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { border: 1px solid $border; padding: 8px; text-align: left; }
+  th, td { border: 1px solid $border; padding: 8px 10px; text-align: left; }
   th { background: $cardBg; }
+  p, li { color: $muted; }
+  h1, h2, h3, h4, strong, b { color: $text; }
 </style>
 </head>
-<body>$stripped</body>
+<body><div class="qa-vis-root">$stripped</div></body>
 </html>
         """.trimIndent()
     }
@@ -402,6 +421,7 @@ fun MironQaWhiteboardWebView(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
+            .background(if (colors.isDark) Color(0xFF0B1220) else Color(0xFFF8FAFC))
             .border(1.dp, colors.border, RoundedCornerShape(16.dp))
     ) {
         AndroidView(
@@ -412,9 +432,21 @@ fun MironQaWhiteboardWebView(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
+                    setBackgroundColor(webBgInt)
                     settings.javaScriptEnabled = false
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.textZoom = 100
+                    tag = docHtml
                     loadDataWithBaseURL("https://linkup.local/", docHtml, "text/html", "UTF-8", null)
                     webViewRef = this
+                }
+            },
+            update = { view ->
+                view.setBackgroundColor(webBgInt)
+                if (view.tag != docHtml) {
+                    view.tag = docHtml
+                    view.loadDataWithBaseURL("https://linkup.local/", docHtml, "text/html", "UTF-8", null)
                 }
             }
         )
