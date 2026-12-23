@@ -1416,6 +1416,90 @@ class SupabaseClient(private val storage: SessionStorage) {
                 }
             }
         }
+    suspend fun fetchReadyAudioLessonStubs(): Result<List<AudioLessonStub>> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val url = "${LinkUpConfig.GATEWAY_BASE}/rest/v1/book_audio_lessons" +
+                    "?status=eq.ready" +
+                    "&select=id,book_id,course_code,chapter_title,section_title,page_number,duration_seconds,sections_manifest,created_at" +
+                    "&order=page_number.asc,created_at.asc"
+                val req = baseHeaders(token).url(url).get().build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Audio catalog fetch failed (${res.code})")
+                    json.decodeFromString<List<AudioLessonStub>>(body)
+                }
+            }
+        }
+
+    suspend fun fetchAudioLessonFull(lessonId: String): Result<AudioLessonFull?> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val url = "${LinkUpConfig.GATEWAY_BASE}/rest/v1/book_audio_lessons" +
+                    "?id=eq.$lessonId" +
+                    "&select=id,book_id,course_code,chapter_title,section_title,page_number,duration_seconds,audio_url,cue_timeline,word_timestamps,sections_manifest,script_raw" +
+                    "&limit=1"
+                val req = baseHeaders(token).url(url).get().build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Lesson fetch failed (${res.code})")
+                    json.decodeFromString<List<AudioLessonFull>>(body).firstOrNull()
+                }
+            }
+        }
+
+    suspend fun fetchChapterAudioLessons(bookId: String, chapterTitle: String): Result<List<AudioLessonFull>> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val encTitle = URLEncoder.encode(chapterTitle, "UTF-8").replace("+", "%20")
+                val url = "${LinkUpConfig.GATEWAY_BASE}/rest/v1/book_audio_lessons" +
+                    "?book_id=eq.$bookId&chapter_title=eq.$encTitle&status=eq.ready" +
+                    "&select=id,book_id,course_code,chapter_title,section_title,page_number,duration_seconds,audio_url,cue_timeline,word_timestamps,sections_manifest,script_raw" +
+                    "&order=page_number.asc,created_at.asc"
+                val req = baseHeaders(token).url(url).get().build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Chapter lessons fetch failed (${res.code})")
+                    json.decodeFromString<List<AudioLessonFull>>(body)
+                }
+            }
+        }
+
+    suspend fun fetchCourseVisualAssets(courseCode: String): Result<List<CourseVisualAsset>> =
+        withContext(Dispatchers.IO) {
+            executeAuthed { token ->
+                val clean = courseCode.trim()
+                val under = clean.replace(Regex("\\s+"), "_")
+                val filter = URLEncoder.encode("(course_code.eq.\"$clean\",course_code.eq.\"$under\")", "UTF-8").replace("+", "%20")
+                val url = "${LinkUpConfig.GATEWAY_BASE}/rest/v1/course_visual_assets" +
+                    "?or=$filter&select=id,asset_type,title,image_url,content_payload,metadata"
+                val req = baseHeaders(token).url(url).get().build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body?.string().orEmpty()
+                    if (res.code == 401) throw UnauthorizedException()
+                    if (!res.isSuccessful) throw IllegalStateException("Visual assets fetch failed (${res.code})")
+                    json.decodeFromString<List<CourseVisualAsset>>(body)
+                }
+            }
+        }
+
+    suspend fun fetchBookPageBlocks(
+        bookId: String?,
+        courseCode: String?,
+        pageNumbers: List<Int>
+    ): Result<List<BookPageBlockRow>> {
+        if (pageNumbers.isEmpty()) return Result.success(emptyList())
+        val params = JSONObject()
+            .put("p_book_id", bookId ?: JSONObject.NULL)
+            .put("p_course_code", courseCode ?: JSONObject.NULL)
+            .put("p_page_numbers", JSONArray(pageNumbers))
+        return rpcRaw("get_book_page_blocks", params).mapCatching { body ->
+            json.decodeFromString<List<BookPageBlockRow>>(body)
+        }
+    }
     private suspend fun <T> executeAuthed(block: (token: String) -> T): Result<T> {
         val session = getValidSession()
             ?: return Result.failure(UnauthorizedException())
