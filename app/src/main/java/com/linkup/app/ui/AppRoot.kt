@@ -46,6 +46,7 @@ import com.linkup.app.data.AppTab
 import com.linkup.app.data.MironHistoryItem
 import com.linkup.app.ui.components.MagicBottomNav
 import com.linkup.app.ui.components.SleekModalDialog
+import com.linkup.app.ui.components.ShakeDebugOverlay
 import com.linkup.app.ui.components.SleekPrimaryButton
 import com.linkup.app.ui.components.SleekSecondaryButton
 import com.linkup.app.ui.components.bounceClick
@@ -703,6 +704,8 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                     }
                 )
             }
+
+            ShakeDebugOverlay()
         }
     }
 }
