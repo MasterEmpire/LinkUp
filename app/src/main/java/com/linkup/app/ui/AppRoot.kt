@@ -68,6 +68,12 @@ import com.linkup.app.ui.exams.ExamPavilionScreen
 import com.linkup.app.ui.flashcards.FlashcardPavilionScreen
 import com.linkup.app.ui.math.MathVisualizerScreen
 import com.linkup.app.ui.reader.BookReaderScreen
+import com.linkup.app.ui.profile.AppearanceScreen
+import com.linkup.app.ui.profile.PremiumUpgradeScreen
+import com.linkup.app.ui.profile.PrivacySecurityScreen
+import com.linkup.app.ui.profile.ProfileEditorScreen
+import com.linkup.app.ui.profile.ProfileScreen
+import com.linkup.app.ui.profile.SupportAboutScreen
 import com.linkup.app.ui.screens.StudyScreen
 import com.linkup.app.ui.theme.LinkUpTheme
 
@@ -215,11 +221,19 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                     onLoadSquadsTab = vm::loadSuggestedSquads,
                                     onLoadClassTab = vm::loadCampusClasses
                                 )
-                                AppTab.PROFILE -> ProfileShellScreen(
+                                AppTab.PROFILE -> ProfileScreen(
                                     state = state,
+                                    supabase = vm.supabase,
                                     t = t,
-                                    onToggleTheme = vm::toggleTheme,
-                                    onToggleLanguage = vm::toggleLanguage,
+                                    onRefreshProfile = { vm.refreshProfileTabData(force = false) },
+                                    onOpenEditor = vm::openProfileEditor,
+                                    onOpenPrivacy = vm::openPrivacy,
+                                    onOpenAppearance = vm::openAppearance,
+                                    onOpenSupport = vm::openSupportAbout,
+                                    onOpenPremium = vm::openPremium,
+                                    onWave2Toast = { label ->
+                                        Toast.makeText(context, "$label is coming in Wave 2!", Toast.LENGTH_SHORT).show()
+                                    },
                                     onSignOut = vm::signOut
                                 )
                             }
@@ -377,6 +391,90 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                         vm.setTab(AppTab.PROFILE)
                     },
                     onClose = vm::closeUserInfo
+                )
+            }
+            // Wave 1 Profile & Settings Overlays
+            if (state.isProfileEditorOpen && state.userProfile != null && state.session != null) {
+                ProfileEditorScreen(
+                    userProfile = state.userProfile!!,
+                    sessionEmail = state.session!!.user.email.orEmpty(),
+                    universities = state.universities,
+                    highlightTarget = state.profileEditorHighlight,
+                    supabase = vm.supabase,
+                    t = t,
+                    onProfileUpdated = vm::applyUpdatedProfile,
+                    onClose = vm::closeProfileEditor
+                )
+            }
+
+            if (state.isPrivacyOpen && state.userProfile != null && state.session != null) {
+                PrivacySecurityScreen(
+                    userProfile = state.userProfile!!,
+                    sessionEmail = state.session!!.user.email.orEmpty(),
+                    initialTarget = state.privacyHighlightTarget,
+                    supabase = vm.supabase,
+                    t = t,
+                    onProfileUpdated = { updated -> vm.applyUpdatedProfile(updated) },
+                    onClose = vm::closePrivacy
+                )
+            }
+
+            if (state.isAppearanceOpen) {
+                AppearanceScreen(
+                    currentTheme = state.theme,
+                    currentLanguage = state.language,
+                    t = t,
+                    onSelectTheme = vm::setTheme,
+                    onSelectLanguage = vm::setLanguage,
+                    onClose = vm::closeAppearance
+                )
+            }
+
+            if (state.isSupportAboutOpen) {
+                SupportAboutScreen(
+                    t = t,
+                    onClose = vm::closeSupportAbout
+                )
+            }
+
+            if (state.isPremiumOpen && state.userProfile != null && state.session != null) {
+                PremiumUpgradeScreen(
+                    userProfile = state.userProfile!!,
+                    userId = state.session!!.user.id,
+                    supabase = vm.supabase,
+                    storage = vm.storage,
+                    t = t,
+                    onClose = vm::closePremium
+                )
+            }
+
+            state.telegramCallbackMessage?.let { msg ->
+                SleekModalDialog(
+                    onDismissRequest = vm::clearTelegramCallbackMessage,
+                    icon = if (state.telegramCallbackIsError) LinkUpIcons.AlertTriangle else LinkUpIcons.CheckCircle,
+                    iconTint = if (state.telegramCallbackIsError) colors.liveRed else colors.accentTeal,
+                    eyebrow = "TELEGRAM",
+                    title = if (state.telegramCallbackIsError) {
+                        t("tg_verify_failed", "Verification Issue")
+                    } else {
+                        t("tg_verify_success_title", "Verified!")
+                    },
+                    body = {
+                        Text(
+                            text = msg,
+                            color = colors.textSecondary,
+                            fontSize = 13.5.sp,
+                            lineHeight = 20.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    },
+                    actions = {
+                        SleekPrimaryButton(
+                            text = t("common_ok", "Okay"),
+                            onClick = vm::clearTelegramCallbackMessage,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 )
             }
 
