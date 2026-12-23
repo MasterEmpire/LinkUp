@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.linkup.app.data.LinkUpConfig
+import com.linkup.app.data.CourseVisualAsset
+import org.json.JSONObject
 import com.linkup.app.ui.components.bounceClick
 import com.linkup.app.ui.components.sleekCard
 import com.linkup.app.ui.components.MironConnectionRing
@@ -58,7 +60,21 @@ import com.linkup.app.ui.components.MironVoiceEqualizer
 import com.linkup.app.ui.theme.LinkUpIcons
 import com.linkup.app.ui.theme.LinkUpTheme
 
-private fun extractDiagramNodes(payload: String?): List<String> {
+private fun extractDiagramNodes(asset: CourseVisualAsset?): List<String> {
+    if (asset == null) return emptyList()
+    val metaStr = asset.metadata?.toString()
+    if (!metaStr.isNullOrBlank()) {
+        try {
+            val camArr = JSONObject(metaStr).optJSONArray("camera_nodes")
+            if (camArr != null && camArr.length() > 0) {
+                val fromMeta = (0 until camArr.length()).mapNotNull { i ->
+                    camArr.optString(i, "").trim().takeIf { it.isNotEmpty() }
+                }
+                if (fromMeta.isNotEmpty()) return fromMeta
+            }
+        } catch (_: Exception) {}
+    }
+    val payload = asset.contentPayload
     if (payload.isNullOrBlank()) return emptyList()
     return Regex("""data-node=["']([^"']+)["']""")
         .findAll(payload)
@@ -88,8 +104,8 @@ fun MironLiveQaOverlay(
     var ccEnabled by remember { mutableStateOf(false) }
     val chatListState = rememberLazyListState()
 
-    val diagramNodes = remember(state.diagramAsset?.contentPayload) {
-        extractDiagramNodes(state.diagramAsset?.contentPayload)
+    val diagramNodes = remember(state.diagramAsset?.id, state.diagramAsset?.contentPayload, state.diagramAsset?.metadata) {
+        extractDiagramNodes(state.diagramAsset)
     }
 
     LaunchedEffect(state.messages.size, state.liveTranscript, state.qaPhase) {
