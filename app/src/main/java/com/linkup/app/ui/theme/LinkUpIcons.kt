@@ -7,6 +7,8 @@ import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.bold.Archive
 import com.adamglin.phosphoricons.bold.ArrowBendUpLeft
 import com.adamglin.phosphoricons.bold.ArrowCounterClockwise
+import com.adamglin.phosphoricons.bold.ArrowClockwise
+import com.adamglin.phosphoricons.bold.ArrowsInSimple
 import com.adamglin.phosphoricons.bold.ArrowLeft
 import com.adamglin.phosphoricons.bold.ArrowRight
 import com.adamglin.phosphoricons.bold.ArrowSquareOut
@@ -202,4 +204,6 @@ object LinkUpIcons {
     val SkipBack: ImageVector get() = PhosphorIcons.Bold.SkipBack
     val SkipForward: ImageVector get() = PhosphorIcons.Bold.SkipForward
     val RotateCcw: ImageVector get() = PhosphorIcons.Bold.ArrowCounterClockwise
+    val RotateClockwise: ImageVector get() = PhosphorIcons.Bold.ArrowClockwise
+    val Minimize2: ImageVector get() = PhosphorIcons.Bold.ArrowsInSimple
 }
