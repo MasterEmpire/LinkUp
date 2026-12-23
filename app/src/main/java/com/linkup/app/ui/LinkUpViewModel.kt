@@ -90,6 +90,8 @@ data class LinkUpUiState(
     val isAppearanceOpen: Boolean = false,
     val isSupportAboutOpen: Boolean = false,
     val isPremiumOpen: Boolean = false,
+    val isObservatoryOpen: Boolean = false,
+    val isMissionControlOpen: Boolean = false,
     val telegramCallbackMessage: String? = null,
     val telegramCallbackIsError: Boolean = false
 )
@@ -1014,6 +1016,21 @@ conversationId = null,
 
     fun clearTelegramCallbackMessage() {
         _uiState.update { it.copy(telegramCallbackMessage = null, telegramCallbackIsError = false) }
+    }
+    fun openObservatory() { _uiState.update { it.copy(isObservatoryOpen = true) } }
+    fun closeObservatory() { _uiState.update { it.copy(isObservatoryOpen = false) } }
+
+    fun updateObservatoryRating(rating: Int) {
+        val uid = _uiState.value.session?.user?.id
+        if (!uid.isNullOrBlank()) storage.saveObservatoryRating(uid, rating)
+        _uiState.update { it.copy(observatoryRating = rating) }
+    }
+
+    fun openMissionControl() { _uiState.update { it.copy(isMissionControlOpen = true) } }
+    fun closeMissionControl() {
+        _uiState.update { it.copy(isMissionControlOpen = false) }
+        refreshMyProfile()
+        refreshProfileTabData(force = false)
     }
     override fun onCleared() {
         super.onCleared()
