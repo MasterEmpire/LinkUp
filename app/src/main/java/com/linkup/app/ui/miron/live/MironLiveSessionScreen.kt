@@ -68,6 +68,7 @@ import com.linkup.app.data.SessionStorage
 import com.linkup.app.data.SupabaseClient
 import com.linkup.app.ui.theme.LinkUpIcons
 import com.linkup.app.ui.theme.LinkUpTheme
+import com.linkup.app.util.AppDebugLog
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -110,6 +111,25 @@ fun MironLiveSessionScreen(
                     bookMeta = supabase.json.decodeFromString<BookReaderPayload>(raw)
                 } catch (_: Exception) {}
             }
+        }
+    }
+    LaunchedEffect(bookMeta?.bookId, bookMeta?.pages?.size) {
+        val meta = bookMeta ?: return@LaunchedEffect
+        var seeded = 0
+        meta.pages.forEach { pg ->
+            if (pg.contentJson != null && pg.pageNumber !in pageBlocks) {
+                pageBlocks[pg.pageNumber] = BookPageBlockRow(
+                    bookId = meta.bookId.ifBlank { selectedBook?.id },
+                    bookTitle = meta.title.ifBlank { selectedBook?.title },
+                    courseCode = meta.courseCode ?: selectedBook?.courseCode,
+                    pageNumber = pg.pageNumber,
+                    contentJson = pg.contentJson
+                )
+                seeded++
+            }
+        }
+        if (seeded > 0) {
+            AppDebugLog.d("MironPage", "Seeded $seeded page(s) from BookReaderPayload (${meta.bookId})")
         }
     }
 
@@ -172,9 +192,15 @@ fun MironLiveSessionScreen(
         val offset = bookMeta?.pageOffset ?: 0
         val candidates = listOf(targetPg, (targetPg + offset).coerceAtLeast(1)).distinct()
         if (candidates.none { it in pageBlocks }) {
-            supabase.fetchBookPageBlocks(b.id, b.courseCode, candidates).onSuccess { rows ->
-                rows.forEach { row -> pageBlocks[row.pageNumber] = row }
-            }
+            AppDebugLog.d("MironPage", "On-demand fetch for cue page(s)=$candidates book=${b.id} code=${b.courseCode}")
+            supabase.fetchBookPageBlocks(b.id, b.courseCode, candidates)
+                .onSuccess { rows ->
+                    AppDebugLog.d("MironPage", "On-demand returned ${rows.size} row(s): ${rows.map { it.pageNumber }}")
+                    rows.forEach { row -> pageBlocks[row.pageNumber] = row }
+                }
+                .onFailure { err ->
+                    AppDebugLog.e("MironPage", "On-demand fetchBookPageBlocks failed for $candidates", err)
+                }
         }
     }
 
@@ -334,41 +360,73 @@ fun MironLiveSessionScreen(
             }
             val bookMetaDef = async {
                 if (bookMeta?.bookId == b.id) bookMeta
-                else supabase.fetchBookPagesRaw(b.id).getOrNull()?.let { raw ->
-                    try { supabase.json.decodeFromString<BookReaderPayload>(raw) } catch (_: Exception) { null }
+                else {
+                    val cachedRaw = bookCache.load(b.id)?.first
+                    val raw = cachedRaw ?: supabase.fetchBookPagesRaw(b.id).getOrNull()?.also { fetched ->
+                        if (!fetched.contains("\"error\"")) bookCache.save(b.id, fetched, null)
+                    }
+                    raw?.let {
+                        try { supabase.json.decodeFromString<BookReaderPayload>(it) } catch (_: Exception) { null }
+                    }
                 }
             }
 
             val loadedLesson = lessonDef.await()
             if (loadSeq != mySeq) return@launch
 
-            assetsDef.await().forEach { a -> visualAssets[a.id] = a }
-            bookMeta = bookMetaDef.await()
+            val loadedAssets = assetsDef.await()
+            loadedAssets.forEach { a -> visualAssets[a.id] = a }
+            val loadedMeta = bookMetaDef.await()
+            bookMeta = loadedMeta
 
             if (loadedLesson == null) {
+                AppDebugLog.e("MironLesson", "fetchAudioLessonFull returned null for stub=${firstStub.id}")
                 loadingLesson = false
                 Toast.makeText(context, "Could not load lesson.", Toast.LENGTH_SHORT).show()
                 return@launch
             }
 
-            val offset = bookMeta?.pageOffset ?: 0
+            loadedMeta?.pages?.forEach { pg ->
+                if (pg.contentJson != null) {
+                    pageBlocks[pg.pageNumber] = BookPageBlockRow(
+                        bookId = loadedMeta.bookId.ifBlank { b.id },
+                        bookTitle = loadedMeta.title.ifBlank { b.title },
+                        courseCode = loadedMeta.courseCode ?: b.courseCode,
+                        pageNumber = pg.pageNumber,
+                        contentJson = pg.contentJson
+                    )
+                }
+            }
+
+            val offset = loadedMeta?.pageOffset ?: 0
+            val parsedCues = parseLessonCues(loadedLesson.cueTimeline)
+            val tbCues = parsedCues.filter { it.type in setOf("page_block", "show_page", "page", "highlight", "block", "anchor_block") }
+            AppDebugLog.d(
+                "MironLesson",
+                "Loaded lesson=${loadedLesson.id} title='${loadedLesson.sectionTitle}' pageNum=${loadedLesson.pageNumber} offset=$offset cues=${parsedCues.size} tbCues=${tbCues.size} assets=${loadedAssets.size} metaPages=${loadedMeta?.pages?.size ?: 0}"
+            )
+
             val pagesNeeded = mutableSetOf<Int>()
             loadedLesson.pageNumber?.let {
                 pagesNeeded.add((it + offset).coerceAtLeast(1))
                 pagesNeeded.add(it.coerceAtLeast(1))
             }
-            parseLessonCues(loadedLesson.cueTimeline).forEach { c ->
-                if (c.type in setOf("page_block", "show_page", "page", "highlight", "block", "anchor_block")) {
-                    c.targetRaw.split(":").firstOrNull()?.toIntOrNull()?.let { pg ->
-                        pagesNeeded.add(pg)
-                        if (offset != 0) pagesNeeded.add((pg + offset).coerceAtLeast(1))
-                    }
+            tbCues.forEach { c ->
+                c.targetRaw.split(":").firstOrNull()?.toIntOrNull()?.let { pg ->
+                    pagesNeeded.add(pg)
+                    if (offset != 0) pagesNeeded.add((pg + offset).coerceAtLeast(1))
                 }
             }
-            if (pagesNeeded.isNotEmpty()) {
-                supabase.fetchBookPageBlocks(b.id, b.courseCode, pagesNeeded.toList()).getOrNull()?.forEach { row ->
-                    pageBlocks[row.pageNumber] = row
-                }
+            val missingInitial = pagesNeeded.filter { it !in pageBlocks }
+            if (missingInitial.isNotEmpty()) {
+                supabase.fetchBookPageBlocks(b.id, b.courseCode, missingInitial)
+                    .onSuccess { rows ->
+                        AppDebugLog.d("MironPage", "Initial RPC loaded ${rows.size} row(s): ${rows.map { it.pageNumber }}")
+                        rows.forEach { row -> pageBlocks[row.pageNumber] = row }
+                    }
+                    .onFailure { err ->
+                        AppDebugLog.e("MironPage", "Initial fetchBookPageBlocks failed for $missingInitial", err)
+                    }
             }
             if (loadSeq != mySeq) return@launch
 
