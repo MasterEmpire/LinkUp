@@ -2,6 +2,7 @@ package com.linkup.app.ui.miron.live
 
 import android.os.SystemClock
 import com.linkup.app.data.CourseVisualAsset
+import com.linkup.app.util.AppDebugLog
 import com.linkup.app.data.LinkUpConfig
 import com.linkup.app.data.SupabaseClient
 import kotlinx.coroutines.CoroutineScope
@@ -371,6 +372,7 @@ class MironLiveQaController(
 
     private fun triggerStandbyFailover(reason: String) {
         if (!isSessionActive || isBridging) return
+        AppDebugLog.w("MironQA", "Failover triggered: $reason (count=${consecutiveFailovers + 1})")
         consecutiveFailovers++
         if (consecutiveFailovers > 4) {
             awaitingAudioSinceMs = null
@@ -468,6 +470,7 @@ class MironLiveQaController(
         }
 
         val slot = QaSocketSlot(++slotSeq, role, SystemClock.elapsedRealtime())
+        AppDebugLog.d("MironQA", "Dialing slot #${slot.id} ($role | ${st.qaMode})")
         val req = Request.Builder()
             .url("$wsBaseUrl?$qs")
             .addHeader("Sec-WebSocket-Protocol", "access_token, ${session.accessToken}")
@@ -504,6 +507,7 @@ class MironLiveQaController(
 
                 scope.launch {
                     if (type == "qa_ready") {
+                        AppDebugLog.d("MironQA", "Slot #${slot.id} (${slot.role}) READY")
                         slot.connectJob?.cancel()
                         slot.ready = true
                         if (slot.role == "STANDBY") {
@@ -690,6 +694,7 @@ class MironLiveQaController(
                             }
                         }
                         "qa_error" -> {
+                            AppDebugLog.e("MironQA", "Server qa_error: ${msg.optString("error", "unknown")}")
                             awaitingAudioSinceMs = null
                             if (isBridging) finalizeBridgeAndResume()
                             else triggerStandbyFailover(msg.optString("error", "Voice error"))
