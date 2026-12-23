@@ -101,7 +101,7 @@ fun buildChaptersForBook(
         map.getOrPut(key) { mutableListOf() }.add(row)
     }
 
-    return map.entries.map { (chTitle, rows) ->
+    val list = map.entries.map { (chTitle, rows) ->
         val sections = mutableListOf<ChapterSectionPreview>()
         var totalDur = 0.0
         var minPg = 9999
