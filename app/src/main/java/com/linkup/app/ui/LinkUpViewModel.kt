@@ -3,8 +3,6 @@ package com.linkup.app.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import android.net.Uri
-import android.net.Uri
-import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.linkup.app.data.AppTab
 import com.linkup.app.data.AuthSession
@@ -19,8 +17,6 @@ import com.linkup.app.data.ForwardPayload
 import com.linkup.app.data.LastReadBook
 import com.linkup.app.data.LiveStudySession
 import com.linkup.app.data.SessionStorage
-import com.linkup.app.data.ProfileCompletionStatus
-import com.linkup.app.data.ProfileCompletionStatus
 import com.linkup.app.data.ProfileCompletionStatus
 import com.linkup.app.data.SuggestedSquadItem
 import com.linkup.app.data.SupabaseClient
@@ -121,8 +117,6 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     private var isAppForeground = true
     private var heartbeatJob: Job? = null
     private var bannerHideJob: Job? = null
-    private var pendingTelegramUri: Uri? = null
-    private var pendingTelegramUri: Uri? = null
     private var pendingTelegramUri: Uri? = null
 
     init {
@@ -307,18 +301,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
             pendingTelegramUri = null
             processTelegramCallback(uri)
         }
-        refreshProfileTabData(userId = userId)
-        pendingTelegramUri?.let { uri ->
-            pendingTelegramUri = null
-            processTelegramCallback(uri)
-        }
-        refreshProfileTabData(userId = userId)
-        pendingTelegramUri?.let { uri ->
-            pendingTelegramUri = null
-            processTelegramCallback(uri)
-        }
     }
-
     private fun buildShelfItems(rawBooks: List<BookItem>): List<BookItem> {
         val examBook = BookItem(
             id = "exam-trigger-001",
@@ -881,307 +864,6 @@ conversationId = null,
                 )
             }
         }
-    }
-
-    fun refreshProfileTabData(
-        force: Boolean = false,
-        userId: String? = _uiState.value.session?.user?.id
-    ) {
-        if (userId.isNullOrBlank()) return
-        storage.loadProfileCompletion(userId)?.let { cachedComp ->
-            _uiState.update { it.copy(profileCompletion = cachedComp) }
-        }
-        val (cachedRating, ratingFresh) = storage.loadObservatoryRating(userId)
-        if (cachedRating != null) {
-            _uiState.update { it.copy(observatoryRating = cachedRating) }
-        }
-
-        viewModelScope.launch {
-            supabase.fetchProfileCompletionStatus().onSuccess { status ->
-                storage.saveProfileCompletion(userId, status)
-                _uiState.update { it.copy(profileCompletion = status) }
-            }
-        }
-        if (force || !ratingFresh) {
-            viewModelScope.launch {
-                supabase.fetchObservatoryRating(userId).onSuccess { rating ->
-                    if (rating != null) {
-                        storage.saveObservatoryRating(userId, rating)
-                        _uiState.update { it.copy(observatoryRating = rating) }
-                    }
-                }
-            }
-        }
-    }
-
-    fun applyUpdatedProfile(profile: UserProfile) {
-        _uiState.update { it.copy(userProfile = profile) }
-        refreshProfileTabData(force = false, userId = profile.id)
-    }
-
-    fun setTheme(next: String) {
-        if (next != "dark" && next != "light") return
-        storage.setTheme(next)
-        _uiState.update { it.copy(theme = next) }
-        val userId = _uiState.value.session?.user?.id ?: return
-        viewModelScope.launch {
-            supabase.updateProfile(userId, JSONObject().put("theme", next))
-        }
-    }
-
-    fun setLanguage(next: String) {
-        if (next != "en" && next != "am") return
-        storage.setLanguage(next)
-        _uiState.update { it.copy(language = next) }
-    }
-
-    fun openProfileEditor(highlight: String? = null) {
-        _uiState.update { it.copy(isProfileEditorOpen = true, profileEditorHighlight = highlight) }
-    }
-
-    fun closeProfileEditor() {
-        _uiState.update { it.copy(isProfileEditorOpen = false, profileEditorHighlight = null) }
-        refreshProfileTabData(force = false)
-    }
-
-    fun openPrivacy(target: String? = null) {
-        _uiState.update { it.copy(isPrivacyOpen = true, privacyHighlightTarget = target) }
-    }
-
-    fun closePrivacy() {
-        _uiState.update { it.copy(isPrivacyOpen = false, privacyHighlightTarget = null) }
-        refreshProfileTabData(force = false)
-    }
-
-    fun openAppearance() { _uiState.update { it.copy(isAppearanceOpen = true) } }
-    fun closeAppearance() { _uiState.update { it.copy(isAppearanceOpen = false) } }
-
-    fun openSupportAbout() { _uiState.update { it.copy(isSupportAboutOpen = true) } }
-    fun closeSupportAbout() { _uiState.update { it.copy(isSupportAboutOpen = false) } }
-
-    fun openPremium() { _uiState.update { it.copy(isPremiumOpen = true) } }
-    fun closePremium() {
-        _uiState.update { it.copy(isPremiumOpen = false) }
-        refreshMyProfile()
-    }
-
-    fun handleDeepLink(uri: Uri?) {
-        if (uri == null) return
-        if (uri.scheme != "linkup" || uri.host != "tg-callback") return
-        if (_uiState.value.session == null || !_uiState.value.isProfileLoaded) {
-            pendingTelegramUri = uri
-            return
-        }
-        processTelegramCallback(uri)
-    }
-
-    private fun processTelegramCallback(uri: Uri) {
-        val state = uri.getQueryParameter("state").orEmpty()
-        val code = uri.getQueryParameter("code").orEmpty()
-        val error = uri.getQueryParameter("error").orEmpty()
-        val errorDesc = uri.getQueryParameter("error_description").orEmpty()
-
-        if (!state.startsWith("lu_tg_")) return
-        if (error.isNotBlank()) {
-            _uiState.update {
-                it.copy(
-                    telegramCallbackMessage = errorDesc.ifBlank { error },
-                    telegramCallbackIsError = true
-                )
-            }
-            return
-        }
-        if (code.isBlank()) return
-
-        viewModelScope.launch {
-            supabase.completeTelegramOidc(code, state)
-                .onSuccess {
-                    val uid = _uiState.value.session?.user?.id
-                    if (!uid.isNullOrBlank()) {
-                        supabase.fetchProfile(uid).getOrNull()?.let { fresh ->
-                            _uiState.update { it.copy(userProfile = fresh) }
-                        }
-                        refreshProfileTabData(force = false, userId = uid)
-                    }
-                    _uiState.update {
-                        it.copy(
-                            activeTab = AppTab.PROFILE,
-                            telegramCallbackMessage = t("tg_link_success", "Your Telegram identity has been securely verified!"),
-                            telegramCallbackIsError = false
-                        )
-                    }
-                }
-                .onFailure { err ->
-                    val raw = err.message ?: "Telegram verification failed."
-                    val friendly = when {
-                        raw == "PHONE_PERMISSION_REQUIRED" -> "Please share your phone number permission in Telegram to verify your account."
-                        raw == "PHONE_ALREADY_TAKEN" -> "That phone number is already verified on another LinkUp account."
-                        raw == "TARGET_ALREADY_LINKED" -> "This account is already bound to a different Telegram account."
-                        raw.startsWith("REAL_ACCOUNT_EXISTS:") -> "This Telegram account is already linked to ${raw.removePrefix("REAL_ACCOUNT_EXISTS:")}."
-                        else -> raw
-                    }
-                    _uiState.update {
-                        it.copy(
-                            telegramCallbackMessage = friendly,
-                            telegramCallbackIsError = true
-                        )
-                    }
-                }
-        }
-    }
-
-    fun clearTelegramCallbackMessage() {
-        _uiState.update { it.copy(telegramCallbackMessage = null, telegramCallbackIsError = false) }
-    }
-    fun refreshProfileTabData(
-        force: Boolean = false,
-        userId: String? = _uiState.value.session?.user?.id
-    ) {
-        if (userId.isNullOrBlank()) return
-        storage.loadProfileCompletion(userId)?.let { cachedComp ->
-            _uiState.update { it.copy(profileCompletion = cachedComp) }
-        }
-        val (cachedRating, ratingFresh) = storage.loadObservatoryRating(userId)
-        if (cachedRating != null) {
-            _uiState.update { it.copy(observatoryRating = cachedRating) }
-        }
-
-        viewModelScope.launch {
-            supabase.fetchProfileCompletionStatus().onSuccess { status ->
-                storage.saveProfileCompletion(userId, status)
-                _uiState.update { it.copy(profileCompletion = status) }
-            }
-        }
-        if (force || !ratingFresh) {
-            viewModelScope.launch {
-                supabase.fetchObservatoryRating(userId).onSuccess { rating ->
-                    if (rating != null) {
-                        storage.saveObservatoryRating(userId, rating)
-                        _uiState.update { it.copy(observatoryRating = rating) }
-                    }
-                }
-            }
-        }
-    }
-
-    fun applyUpdatedProfile(profile: UserProfile) {
-        _uiState.update { it.copy(userProfile = profile) }
-        refreshProfileTabData(force = false, userId = profile.id)
-    }
-
-    fun setTheme(next: String) {
-        if (next != "dark" && next != "light") return
-        storage.setTheme(next)
-        _uiState.update { it.copy(theme = next) }
-        val userId = _uiState.value.session?.user?.id ?: return
-        viewModelScope.launch {
-            supabase.updateProfile(userId, JSONObject().put("theme", next))
-        }
-    }
-
-    fun setLanguage(next: String) {
-        if (next != "en" && next != "am") return
-        storage.setLanguage(next)
-        _uiState.update { it.copy(language = next) }
-    }
-
-    fun openProfileEditor(highlight: String? = null) {
-        _uiState.update { it.copy(isProfileEditorOpen = true, profileEditorHighlight = highlight) }
-    }
-
-    fun closeProfileEditor() {
-        _uiState.update { it.copy(isProfileEditorOpen = false, profileEditorHighlight = null) }
-        refreshProfileTabData(force = false)
-    }
-
-    fun openPrivacy(target: String? = null) {
-        _uiState.update { it.copy(isPrivacyOpen = true, privacyHighlightTarget = target) }
-    }
-
-    fun closePrivacy() {
-        _uiState.update { it.copy(isPrivacyOpen = false, privacyHighlightTarget = null) }
-        refreshProfileTabData(force = false)
-    }
-
-    fun openAppearance() { _uiState.update { it.copy(isAppearanceOpen = true) } }
-    fun closeAppearance() { _uiState.update { it.copy(isAppearanceOpen = false) } }
-
-    fun openSupportAbout() { _uiState.update { it.copy(isSupportAboutOpen = true) } }
-    fun closeSupportAbout() { _uiState.update { it.copy(isSupportAboutOpen = false) } }
-
-    fun openPremium() { _uiState.update { it.copy(isPremiumOpen = true) } }
-    fun closePremium() {
-        _uiState.update { it.copy(isPremiumOpen = false) }
-        refreshMyProfile()
-    }
-
-    fun handleDeepLink(uri: Uri?) {
-        if (uri == null) return
-        if (uri.scheme != "linkup" || uri.host != "tg-callback") return
-        if (_uiState.value.session == null || !_uiState.value.isProfileLoaded) {
-            pendingTelegramUri = uri
-            return
-        }
-        processTelegramCallback(uri)
-    }
-
-    private fun processTelegramCallback(uri: Uri) {
-        val state = uri.getQueryParameter("state").orEmpty()
-        val code = uri.getQueryParameter("code").orEmpty()
-        val error = uri.getQueryParameter("error").orEmpty()
-        val errorDesc = uri.getQueryParameter("error_description").orEmpty()
-
-        if (!state.startsWith("lu_tg_")) return
-        if (error.isNotBlank()) {
-            _uiState.update {
-                it.copy(
-                    telegramCallbackMessage = errorDesc.ifBlank { error },
-                    telegramCallbackIsError = true
-                )
-            }
-            return
-        }
-        if (code.isBlank()) return
-
-        viewModelScope.launch {
-            supabase.completeTelegramOidc(code, state)
-                .onSuccess {
-                    val uid = _uiState.value.session?.user?.id
-                    if (!uid.isNullOrBlank()) {
-                        supabase.fetchProfile(uid).getOrNull()?.let { fresh ->
-                            _uiState.update { it.copy(userProfile = fresh) }
-                        }
-                        refreshProfileTabData(force = false, userId = uid)
-                    }
-                    _uiState.update {
-                        it.copy(
-                            activeTab = AppTab.PROFILE,
-                            telegramCallbackMessage = t("tg_link_success", "Your Telegram identity has been securely verified!"),
-                            telegramCallbackIsError = false
-                        )
-                    }
-                }
-                .onFailure { err ->
-                    val raw = err.message ?: "Telegram verification failed."
-                    val friendly = when {
-                        raw == "PHONE_PERMISSION_REQUIRED" -> "Please share your phone number permission in Telegram to verify your account."
-                        raw == "PHONE_ALREADY_TAKEN" -> "That phone number is already verified on another LinkUp account."
-                        raw == "TARGET_ALREADY_LINKED" -> "This account is already bound to a different Telegram account."
-                        raw.startsWith("REAL_ACCOUNT_EXISTS:") -> "This Telegram account is already linked to ${raw.removePrefix("REAL_ACCOUNT_EXISTS:")}."
-                        else -> raw
-                    }
-                    _uiState.update {
-                        it.copy(
-                            telegramCallbackMessage = friendly,
-                            telegramCallbackIsError = true
-                        )
-                    }
-                }
-        }
-    }
-
-    fun clearTelegramCallbackMessage() {
-        _uiState.update { it.copy(telegramCallbackMessage = null, telegramCallbackIsError = false) }
     }
     fun refreshProfileTabData(
         force: Boolean = false,
