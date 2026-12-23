@@ -49,6 +49,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextAlign
 import com.linkup.app.ui.components.SleekModalDialog
+import com.linkup.app.ui.components.GoldBadge
+import com.linkup.app.ui.components.GoldBadgeSize
 import com.linkup.app.ui.components.SleekPrimaryButton
 import com.linkup.app.ui.components.SleekSecondaryButton
 import com.linkup.app.ui.components.SleekTextField
@@ -214,7 +216,7 @@ fun UserInfoScreen(
                 if (!isMe) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(p.fullName ?: "Student", color = colors.textPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        if (p.isPro) Text("★", color = colors.linkoinGold, fontSize = 16.sp)
+                        if (p.isPro) GoldBadge(size = GoldBadgeSize.MD)
                     }
                     Text("@${p.username.orEmpty()}", color = colors.accentTeal, fontSize = 14.sp)
                     Column(
@@ -677,7 +679,7 @@ fun GroupInfoScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Text(m.name, color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                        if (m.isPro) Text("★", color = colors.linkoinGold, fontSize = 12.sp)
+                                        if (m.isPro) GoldBadge(size = GoldBadgeSize.SM)
                                         if (m.userId == currentUser.id) Text(t("sq_you_tag", "(You)"), color = colors.textSecondary, fontSize = 11.sp)
                                     }
                                     Text(
