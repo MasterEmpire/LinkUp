@@ -5,6 +5,13 @@ import android.graphics.Color as AndroidColor
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.GestureDetector
+import android.view.MotionEvent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import com.linkup.app.util.AppDebugLog
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -159,7 +166,7 @@ fun MironBookendStageCard(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 20.dp),
+            .padding(start = 10.dp, end = 10.dp, top = 48.dp, bottom = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
@@ -276,11 +283,13 @@ fun MironBookendStageCard(
 fun MironSvgDiagramStage(
     asset: CourseVisualAsset,
     focusedNodeSlug: String?,
+    onStageTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LinkUpTheme.colors
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     val latestFocusSlug = remember(focusedNodeSlug) { focusedNodeSlug }
+    val latestOnStageTap = remember(onStageTap) { onStageTap }
     val webBgInt = if (colors.isDark) AndroidColor.parseColor("#090E18") else AndroidColor.parseColor("#F8FAFC")
 
     val htmlDoc = remember(asset.id, asset.contentPayload, colors.isDark) {
@@ -292,7 +301,7 @@ fun MironSvgDiagramStage(
 <html class="$themeClass">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.5, user-scalable=yes" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&family=Poppins:wght@400;500;600;700;800&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet" />
@@ -318,7 +327,7 @@ fun MironSvgDiagramStage(
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
-    padding: 8px;
+    padding: 2px;
     width: 100%;
     height: 100%;
     background: $bg;
@@ -328,6 +337,9 @@ fun MironSvgDiagramStage(
     align-items: center;
     justify-content: center;
     overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
     -webkit-font-smoothing: antialiased;
   }
   .vis-card {
@@ -370,6 +382,7 @@ fun MironSvgDiagramStage(
     display: block;
     object-fit: contain;
     font-family: 'Poppins', 'Noto Sans Ethiopic', sans-serif;
+    touch-action: none;
   }
   svg text {
     font-family: 'Poppins', 'Noto Sans Ethiopic', sans-serif;
@@ -414,58 +427,77 @@ ${asset.contentPayload.orEmpty()}
   var camAnim = null;
   window.__diagramReady = false;
   window.__pendingFocusSlug = null;
+  window.__currentTargetSlug = null;
+  window.__userInteracting = false;
+  window.__userOverrideActive = false;
+  window.__resumeTimer = null;
 
   function findActiveSvg() {
     return document.querySelector('svg.vis-mobile') || document.querySelector('svg');
   }
 
+  function ensureDefaultView(svg) {
+    if (!svg) return null;
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    if (!svg.getAttribute('data-default-view')) {
+      var initVb = svg.getAttribute('viewBox');
+      if (!initVb && typeof svg.getBBox === 'function') {
+        try {
+          var fb = svg.getBBox();
+          if (fb && fb.width > 0 && fb.height > 0) {
+            initVb = [fb.x - 16, fb.y - 16, fb.width + 32, fb.height + 32].map(function(v){ return v.toFixed(2); }).join(' ');
+          }
+        } catch (e) {}
+      }
+      svg.setAttribute('data-default-view', initVb || '0 0 360 520');
+    }
+    return svg.getAttribute('data-default-view');
+  }
+
+  function parseVb(str) {
+    if (!str) return null;
+    var p = String(str).trim().split(/\s+/).map(Number);
+    return (p.length === 4 && !p.some(isNaN)) ? p : null;
+  }
+
+  function setVb(svg, arr) {
+    if (!svg || !arr || arr.length !== 4) return;
+    svg.setAttribute('viewBox', arr.map(function(v){ return v.toFixed(2); }).join(' '));
+  }
+
   function animateBox(svg, targetStr) {
     if (!svg || !targetStr) return;
-    var t = String(targetStr).trim().split(/\s+/).map(Number);
-    if (t.length !== 4 || t.some(isNaN)) return;
+    var t = parseVb(targetStr);
+    if (!t) return;
     cancelAnimationFrame(camAnim);
     var curStr = svg.getAttribute('viewBox') || targetStr;
-    var s = curStr.trim().split(/\s+/).map(Number);
-    if (s.length !== 4 || s.some(isNaN)) { svg.setAttribute('viewBox', targetStr); return; }
+    var s = parseVb(curStr);
+    if (!s) { svg.setAttribute('viewBox', targetStr); return; }
     var st = performance.now();
     function step(now) {
+      if (window.__userInteracting) return;
       var p = Math.min(1, (now - st) / 620);
       var e = 1 - Math.pow(1 - p, 3);
-      svg.setAttribute('viewBox', [
-        (s[0] + (t[0] - s[0]) * e).toFixed(2),
-        (s[1] + (t[1] - s[1]) * e).toFixed(2),
-        (s[2] + (t[2] - s[2]) * e).toFixed(2),
-        (s[3] + (t[3] - s[3]) * e).toFixed(2)
-      ].join(' '));
+      setVb(svg, [
+        s[0] + (t[0] - s[0]) * e,
+        s[1] + (t[1] - s[1]) * e,
+        s[2] + (t[2] - s[2]) * e,
+        s[3] + (t[3] - s[3]) * e
+      ]);
       if (p < 1) camAnim = requestAnimationFrame(step);
     }
     camAnim = requestAnimationFrame(step);
   }
 
-  function applyFocusNow(slug) {
+  function updateSpotlightOnly(slug) {
     var card = document.querySelector('.vis-card') || document.body;
     var svg = findActiveSvg();
-    if (svg) {
-      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-      if (!svg.getAttribute('data-default-view')) {
-        var initVb = svg.getAttribute('viewBox');
-        if (!initVb && typeof svg.getBBox === 'function') {
-          try {
-            var fb = svg.getBBox();
-            if (fb && fb.width > 0 && fb.height > 0) {
-              initVb = [fb.x - 16, fb.y - 16, fb.width + 32, fb.height + 32].map(function(v){ return v.toFixed(2); }).join(' ');
-            }
-          } catch (e) {}
-        }
-        svg.setAttribute('data-default-view', initVb || '0 0 360 520');
-      }
-    }
-    var defView = svg ? svg.getAttribute('data-default-view') : null;
+    var defView = ensureDefaultView(svg);
+
     if (!slug || slug === 'overview' || slug === 'reset' || slug === 'none') {
       card.removeAttribute('data-active-node');
       card.querySelectorAll('.vis-node').forEach(function(n){ n.classList.remove('is-focused'); });
-      if (svg && defView) animateBox(svg, defView);
-      return;
+      return { svg: svg, defView: defView, targetEl: null };
     }
 
     var norm = String(slug).trim().toLowerCase();
@@ -480,8 +512,7 @@ ${asset.contentPayload.orEmpty()}
     if (!targetEl) {
       card.removeAttribute('data-active-node');
       card.querySelectorAll('.vis-node').forEach(function(n){ n.classList.remove('is-focused'); });
-      if (svg && defView) animateBox(svg, defView);
-      return;
+      return { svg: svg, defView: defView, targetEl: null };
     }
 
     card.setAttribute('data-active-node', slug);
@@ -490,66 +521,233 @@ ${asset.contentPayload.orEmpty()}
       var m = (a === norm || a === 'node-' + norm || 'node-' + a === norm);
       n.classList.toggle('is-focused', m);
     });
+    return { svg: svg, defView: defView, targetEl: targetEl };
+  }
 
-    if (svg) {
-      var boxStr = null;
-      if (typeof targetEl.getBBox === 'function') {
-        try {
-          var rawBox = targetEl.getBBox();
-          if (rawBox && rawBox.width > 0 && rawBox.height > 0) {
-            var tx = 0;
-            var ty = 0;
-            if (targetEl.transform && targetEl.transform.baseVal && targetEl.transform.baseVal.numberOfItems > 0) {
-              for (var i = 0; i < targetEl.transform.baseVal.numberOfItems; i++) {
-                var item = targetEl.transform.baseVal.getItem(i);
-                if (item.type === 2) {
-                  tx += item.matrix.e;
-                  ty += item.matrix.f;
-                }
+  function computeNodeTargetBox(svg, defView, targetEl) {
+    if (!targetEl) return defView;
+    var boxStr = null;
+    if (typeof targetEl.getBBox === 'function') {
+      try {
+        var rawBox = targetEl.getBBox();
+        if (rawBox && rawBox.width > 0 && rawBox.height > 0) {
+          var tx = 0;
+          var ty = 0;
+          if (targetEl.transform && targetEl.transform.baseVal && targetEl.transform.baseVal.numberOfItems > 0) {
+            for (var i = 0; i < targetEl.transform.baseVal.numberOfItems; i++) {
+              var item = targetEl.transform.baseVal.getItem(i);
+              if (item.type === 2) {
+                tx += item.matrix.e;
+                ty += item.matrix.f;
               }
             }
-            var bx = rawBox.x + tx;
-            var by = rawBox.y + ty;
-            var bw = rawBox.width;
-            var bh = rawBox.height;
-            var padX = Math.max(24, bw * 0.18);
-            var padY = Math.max(20, bh * 0.16);
-            var vx = bx - padX;
-            var vy = by - padY;
-            var vw = bw + padX * 2;
-            var vh = bh + padY * 2;
-            if (defView) {
-              var d = defView.trim().split(/\s+/).map(Number);
-              if (d.length === 4 && !d.some(isNaN)) {
-                var left = Math.max(d[0] - 12, vx);
-                var right = Math.min(d[0] + d[2] + 12, vx + vw);
-                var top = Math.max(d[1] - 12, vy);
-                var bottom = Math.min(d[1] + d[3] + 12, vy + vh);
-                vx = left;
-                vy = top;
-                vw = Math.max(bw + 44, right - left);
-                vh = Math.max(bh + 36, bottom - top);
-              }
-            }
-            boxStr = [vx, vy, vw, vh].map(function(v){ return v.toFixed(2); }).join(' ');
           }
-        } catch (e) {}
-      }
-      if (!boxStr) boxStr = targetEl.getAttribute('data-focus-box');
-      if (boxStr) animateBox(svg, boxStr);
+          var bx = rawBox.x + tx;
+          var by = rawBox.y + ty;
+          var bw = rawBox.width;
+          var bh = rawBox.height;
+          var padX = Math.max(24, bw * 0.18);
+          var padY = Math.max(20, bh * 0.16);
+          var vx = bx - padX;
+          var vy = by - padY;
+          var vw = bw + padX * 2;
+          var vh = bh + padY * 2;
+          var d = parseVb(defView);
+          if (d) {
+            var left = Math.max(d[0] - 12, vx);
+            var right = Math.min(d[0] + d[2] + 12, vx + vw);
+            var top = Math.max(d[1] - 12, vy);
+            var bottom = Math.min(d[1] + d[3] + 12, vy + vh);
+            vx = left;
+            vy = top;
+            vw = Math.max(bw + 44, right - left);
+            vh = Math.max(bh + 36, bottom - top);
+          }
+          boxStr = [vx, vy, vw, vh].map(function(v){ return v.toFixed(2); }).join(' ');
+        }
+      } catch (e) {}
+    }
+    if (!boxStr) boxStr = targetEl.getAttribute('data-focus-box');
+    return boxStr || defView;
+  }
+
+  function applyFocusNow(slug) {
+    window.__currentTargetSlug = slug;
+    var info = updateSpotlightOnly(slug);
+    if (window.__userInteracting || window.__userOverrideActive) return;
+    if (info.svg) {
+      var targetBox = computeNodeTargetBox(info.svg, info.defView, info.targetEl);
+      if (targetBox) animateBox(info.svg, targetBox);
     }
   }
 
+  function scheduleResumeTracking(delayMs) {
+    clearTimeout(window.__resumeTimer);
+    window.__resumeTimer = setTimeout(function() {
+      if (window.__userInteracting) return;
+      window.__userOverrideActive = false;
+      applyFocusNow(window.__currentTargetSlug);
+    }, delayMs);
+  }
+
+  window.resetDiagramPanZoom = function() {
+    clearTimeout(window.__resumeTimer);
+    window.__userInteracting = false;
+    window.__userOverrideActive = false;
+    applyFocusNow(window.__currentTargetSlug);
+  };
+
   window.focusDiagramNode = function(slug) {
     window.__pendingFocusSlug = slug;
+    window.__currentTargetSlug = slug;
     if (!window.__diagramReady) return;
-    applyFocusNow(slug);
+    var info = updateSpotlightOnly(slug);
+    if (window.__userInteracting) return;
+    if (window.__userOverrideActive) {
+      scheduleResumeTracking(1600);
+      return;
+    }
+    if (info.svg) {
+      var targetBox = computeNodeTargetBox(info.svg, info.defView, info.targetEl);
+      if (targetBox) animateBox(info.svg, targetBox);
+    }
   };
 
   window.__markDiagramReady = function() {
     window.__diagramReady = true;
     applyFocusNow(window.__pendingFocusSlug);
   };
+
+  (function attachCanvasGestures() {
+    var mode = 'none';
+    var startX = 0, startY = 0;
+    var lastX = 0, lastY = 0;
+    var lastDist = 0;
+    var lastMidX = 0, lastMidY = 0;
+    var hasDragged = false;
+
+    function touchDist(t1, t2) {
+      var dx = t2.clientX - t1.clientX;
+      var dy = t2.clientY - t1.clientY;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function clampVb(svg, vb) {
+      var d = parseVb(ensureDefaultView(svg));
+      if (!d) return vb;
+      var minW = d[2] * 0.25, maxW = d[2] * 2.2;
+      var w = Math.max(minW, Math.min(maxW, vb[2]));
+      var h = w * (d[3] / Math.max(1, d[2]));
+      var minX = d[0] - d[2] * 0.65, maxX = d[0] + d[2] * 1.65 - w;
+      var minY = d[1] - d[3] * 0.65, maxY = d[1] + d[3] * 1.65 - h;
+      var x = Math.max(Math.min(minX, maxX), Math.min(Math.max(minX, maxX), vb[0]));
+      var y = Math.max(Math.min(minY, maxY), Math.min(Math.max(minY, maxY), vb[1]));
+      return [x, y, w, h];
+    }
+
+    document.addEventListener('touchstart', function(e) {
+      var svg = findActiveSvg();
+      if (!svg) return;
+      ensureDefaultView(svg);
+      clearTimeout(window.__resumeTimer);
+      window.__userInteracting = true;
+      cancelAnimationFrame(camAnim);
+
+      if (e.touches.length === 1) {
+        mode = 'pan';
+        hasDragged = false;
+        startX = lastX = e.touches[0].clientX;
+        startY = lastY = e.touches[0].clientY;
+      } else if (e.touches.length >= 2) {
+        mode = 'pinch';
+        hasDragged = true;
+        window.__userOverrideActive = true;
+        lastDist = touchDist(e.touches[0], e.touches[1]);
+        lastMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        lastMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      }
+    }, { passive: true });
+
+    document.addEventListener('touchmove', function(e) {
+      var svg = findActiveSvg();
+      if (!svg) return;
+      var rect = svg.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      var vb = parseVb(svg.getAttribute('viewBox') || ensureDefaultView(svg));
+      if (!vb) return;
+
+      if (mode === 'pan' && e.touches.length === 1) {
+        var cx = e.touches[0].clientX;
+        var cy = e.touches[0].clientY;
+        if (!hasDragged && ((cx - startX) * (cx - startX) + (cy - startY) * (cy - startY)) > 36) {
+          hasDragged = true;
+          window.__userOverrideActive = true;
+        }
+        if (hasDragged) {
+          e.preventDefault();
+          var dx = cx - lastX;
+          var dy = cy - lastY;
+          var unitsPerPx = Math.max(vb[2] / rect.width, vb[3] / rect.height);
+          vb[0] -= dx * unitsPerPx;
+          vb[1] -= dy * unitsPerPx;
+          setVb(svg, clampVb(svg, vb));
+        }
+        lastX = cx;
+        lastY = cy;
+      } else if (e.touches.length >= 2) {
+        e.preventDefault();
+        mode = 'pinch';
+        hasDragged = true;
+        window.__userOverrideActive = true;
+        var dist = touchDist(e.touches[0], e.touches[1]);
+        var midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        var midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        if (lastDist > 5 && dist > 5) {
+          var scale = lastDist / dist;
+          var d = parseVb(ensureDefaultView(svg));
+          var newW = vb[2] * scale;
+          var newH = vb[3] * scale;
+          if (d) {
+            newW = Math.max(d[2] * 0.25, Math.min(d[2] * 2.2, newW));
+            newH = newW * (vb[3] / Math.max(1, vb[2]));
+          }
+          var normX = (midX - rect.left) / rect.width;
+          var normY = (midY - rect.top) / rect.height;
+          var anchorX = vb[0] + normX * vb[2];
+          var anchorY = vb[1] + normY * vb[3];
+          var panDx = (midX - lastMidX) * (vb[2] / rect.width);
+          var panDy = (midY - lastMidY) * (vb[3] / rect.height);
+          var nextVb = [
+            anchorX - normX * newW - panDx,
+            anchorY - normY * newH - panDy,
+            newW,
+            newH
+          ];
+          setVb(svg, clampVb(svg, nextVb));
+        }
+        lastDist = dist;
+        lastMidX = midX;
+        lastMidY = midY;
+      }
+    }, { passive: false });
+
+    function onTouchEnd(e) {
+      if (e.touches.length === 1) {
+        mode = 'pan';
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+      } else if (e.touches.length === 0) {
+        mode = 'none';
+        window.__userInteracting = false;
+        if (window.__userOverrideActive) {
+          scheduleResumeTracking(3500);
+        }
+      }
+    }
+
+    document.addEventListener('touchend', onTouchEnd, { passive: true });
+    document.addEventListener('touchcancel', onTouchEnd, { passive: true });
+  })();
 
   window.addEventListener('DOMContentLoaded', function() {
     if (document.fonts && document.fonts.ready) {
@@ -579,7 +777,7 @@ ${asset.contentPayload.orEmpty()}
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(if (colors.isDark) Color(0xFF090E18) else Color(0xFFF8FAFC))
     ) {
         AndroidView(
@@ -596,6 +794,27 @@ ${asset.contentPayload.orEmpty()}
                     settings.useWideViewPort = true
                     settings.loadWithOverviewMode = true
                     settings.textZoom = 100
+                    val detector = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
+                        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                            latestOnStageTap?.invoke()
+                            return true
+                        }
+
+                        override fun onDoubleTap(e: MotionEvent): Boolean {
+                            evaluateJavascript("window.resetDiagramPanZoom && window.resetDiagramPanZoom();", null)
+                            return true
+                        }
+                    })
+                    setOnTouchListener { v, ev ->
+                        when (ev.actionMasked) {
+                            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
+                                v.parent?.requestDisallowInterceptTouchEvent(true)
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                                v.parent?.requestDisallowInterceptTouchEvent(false)
+                        }
+                        detector.onTouchEvent(ev)
+                        false
+                    }
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, url: String?) {
                             val arg = if (latestFocusSlug.isNullOrBlank()) "null" else JSONObject.quote(latestFocusSlug)
@@ -603,6 +822,12 @@ ${asset.contentPayload.orEmpty()}
                                 "window.__pendingFocusSlug = $arg; window.__markDiagramReady && window.__markDiagramReady();",
                                 null
                             )
+                        }
+
+                        override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                            if (request?.isForMainFrame == true) {
+                                AppDebugLog.e("DiagramWeb", "Load error: ${error?.description}")
+                            }
                         }
                     }
                     tag = htmlDoc
@@ -624,6 +849,7 @@ ${asset.contentPayload.orEmpty()}
 fun MironSpecimenImageCard(
     asset: CourseVisualAsset,
     onImageError: ((String) -> Unit)? = null,
+    onStageTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LinkUpTheme.colors
@@ -631,9 +857,18 @@ fun MironSpecimenImageCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(colors.surface)
-            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+            .then(
+                if (onStageTap != null) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onStageTap
+                    )
+                } else Modifier
+            )
     ) {
         AsyncImage(
             model = proxied,
@@ -671,6 +906,7 @@ fun MironTextbookStageView(
     pageRow: BookPageBlockRow,
     blockCue: LiveBlockCue,
     singleBlockOnly: Boolean = false,
+    onStageTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -711,6 +947,7 @@ fun MironTextbookStageView(
         }
     }
 
+    val latestOnStageTap = remember(onStageTap) { onStageTap }
     val webBgInt = if (colors.isDark) AndroidColor.parseColor("#141416") else AndroidColor.parseColor("#FFFFFF")
 
     val htmlDoc = remember(pageRow.pageNumber, highlightedContent, effectiveBlockIdx, singleBlockOnly, colors.isDark, customCss) {
@@ -815,6 +1052,23 @@ fun MironTextbookStageView(
                     settings.useWideViewPort = true
                     settings.loadWithOverviewMode = true
                     settings.textZoom = 100
+                    val detector = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
+                        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                            latestOnStageTap?.invoke()
+                            return true
+                        }
+                    })
+                    setOnTouchListener { _, ev ->
+                        detector.onTouchEvent(ev)
+                        false
+                    }
+                    webViewClient = object : WebViewClient() {
+                        override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                            if (request?.isForMainFrame == true) {
+                                AppDebugLog.e("BookStageWeb", "Page ${pageRow.pageNumber} error: ${error?.description}")
+                            }
+                        }
+                    }
                     tag = htmlDoc
                     loadDataWithBaseURL(LinkUpConfig.GATEWAY_BASE, htmlDoc, "text/html", "UTF-8", null)
                     webViewRef = this
