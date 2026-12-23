@@ -358,7 +358,7 @@ class MironLiveQaController(
         slot.ws?.send(payload.toString())
     }
 
-    private fun promoteStandbyNow(handoverMode: String) {
+    private fun promoteStandbyNow(handoverMode: String?) {
         val promoted = standbySlot
         standbySlot = null
         if (promoted == null || promoted.closed) return
@@ -366,7 +366,9 @@ class MironLiveQaController(
         activeSlot = promoted
         pendingHandoverMode = null
         _state.update { it.copy(connectionState = "ready", errorMsg = null) }
-        dispatchHandoverOnSlot(promoted, handoverMode)
+        if (handoverMode != null) {
+            dispatchHandoverOnSlot(promoted, handoverMode)
+        }
         ensureWarmStandby()
     }
 
@@ -385,7 +387,8 @@ class MironLiveQaController(
             }
             return
         }
-        val handoverMode = if (!beatDrawnNodeId.isNullOrBlank()) "SPEAK_ONLY" else "BEAT"
+        val hasPendingTurn = _state.value.hasAskedQuestion || tourActive || awaitingAudioSinceMs != null
+        val handoverMode: String? = if (!hasPendingTurn) null else if (!beatDrawnNodeId.isNullOrBlank()) "SPEAK_ONLY" else "BEAT"
         val old = activeSlot
         activeSlot = null
         closeSlot(old, reason)
@@ -476,8 +479,9 @@ class MironLiveQaController(
             .addHeader("Sec-WebSocket-Protocol", "access_token, ${session.accessToken}")
             .build()
 
+        val connectTimeoutMs = if (_state.value.hasAskedQuestion || tourActive) 6500L else 10000L
         slot.connectJob = scope.launch {
-            delay(5000L)
+            delay(connectTimeoutMs)
             if (slot.closed || slot.ready || !isSessionActive) return@launch
             if (slot === activeSlot) {
                 triggerStandbyFailover("5s connect timeout")
