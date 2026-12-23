@@ -130,14 +130,16 @@ fun MironLiveQaOverlay(
     val showDiagramStage = !showQuizStage && !showBookStage && !showHtmlCardStage && state.diagramAsset != null &&
         (state.visualMode == "diagram" || state.activeVisual == null)
 
+    val activeQuizIdx = remember(state.quizQuestions, state.focusedQuizStep?.questionId) {
+        state.focusedQuizStep?.questionId?.let { qid ->
+            state.quizQuestions.indexOfFirst { it.id == qid }.takeIf { it >= 0 }
+        } ?: 0
+    }
+
     val statusLabel = when {
         isBridging -> t("ml_qa_returning", "Returning to lesson...")
-        isThinking -> if (state.isTourActive) {
-            t("ml_qa_prep_beat", "Preparing Beat #{n}...").replace("{n}", "${state.tourBeat}")
-        } else t("ml_qa_thinking", "Miron is thinking...")
-        isSpeaking -> if (state.isTourActive) {
-            t("ml_qa_explaining_beat", "Explaining Beat #{n}...").replace("{n}", "${state.tourBeat}")
-        } else t("ml_qa_explaining", "Miron is explaining...")
+        isThinking -> t("ml_qa_thinking", "Miron is thinking...")
+        isSpeaking -> t("ml_qa_explaining", "Miron is explaining...")
         state.connectionState == "reconnecting" -> t("ml_qa_reconnecting", "Reconnecting to Miron...")
         state.connectionState == "connecting" -> t("miron_connecting", "Connecting to Miron...")
         else -> t("ml_qa_ready", "Ask anything — lecture paused")
@@ -186,30 +188,15 @@ fun MironLiveQaOverlay(
                             .clip(CircleShape)
                     )
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = if (showQuizStage) t("ml_qa_quiz_review", "Quiz Review") else "Miron Live",
-                            color = colors.textPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (state.isTourActive) {
-                                t("ml_qa_beat", "BEAT #{n}").replace("{n}", "${state.tourBeat}")
-                            } else {
-                                t("ml_qa_lecture_paused", "LECTURE PAUSED")
-                            },
-                            color = if (state.isTourActive) colors.accentTeal else colors.warning,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(5.dp))
-                                .background((if (state.isTourActive) colors.accentTeal else colors.warning).copy(alpha = 0.14f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (showQuizStage) t("ml_qa_quiz_review", "Quiz Review") else "Miron Live",
+                        color = colors.textPrimary,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Text(
                         text = statusLabel,
                         color = colors.textSecondary,
@@ -230,7 +217,14 @@ fun MironLiveQaOverlay(
                             .bounceClick(onClick = onStopTour)
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Text(t("ml_qa_stop_tour", "Stop Tour"), color = colors.liveRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = t("common_stop", "Stop"),
+                            color = colors.liveRed,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
                 Row(
@@ -238,7 +232,7 @@ fun MironLiveQaOverlay(
                         .clip(RoundedCornerShape(99.dp))
                         .background(colors.accentTeal)
                         .bounceClick { if (isBridging) onSkipBridge() else onDoneResume() }
-                        .padding(horizontal = 11.dp, vertical = 7.dp),
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -250,15 +244,17 @@ fun MironLiveQaOverlay(
                     )
                     Text(
                         text = if (isBridging) {
-                            t("ml_qa_skip_to_lesson", "Skip")
+                            t("ml_qa_skip_short", "Skip")
                         } else if (state.hasAskedQuestion) {
-                            t("ml_qa_done_back", "Done")
+                            t("common_done", "Done")
                         } else {
                             t("common_back", "Back")
                         },
                         color = Color(0xFF06090B),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -305,7 +301,9 @@ fun MironLiveQaOverlay(
                 ) {
                     Text(
                         text = when {
-                            showQuizStage -> t("ml_qa_quiz_review", "Quiz Review")
+                            showQuizStage -> t("ml_qr_missed_progress", "MISSED {cur} OF {tot}")
+                                .replace("{cur}", "${activeQuizIdx + 1}")
+                                .replace("{tot}", "${state.quizQuestions.size}")
                             showBookStage -> t("ml_br_header", "PAGE {p} • {title}")
                                 .replace("{p}", "${state.bookAsset!!.pageNumber}")
                                 .replace("{title}", state.bookAsset.bookTitle)
