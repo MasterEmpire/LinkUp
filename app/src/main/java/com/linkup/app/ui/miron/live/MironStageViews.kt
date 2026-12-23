@@ -1,8 +1,10 @@
 package com.linkup.app.ui.miron.live
 
 import android.annotation.SuppressLint
+import android.graphics.Color as AndroidColor
 import android.view.ViewGroup
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -278,45 +280,148 @@ fun MironSvgDiagramStage(
 ) {
     val colors = LinkUpTheme.colors
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    val latestFocusSlug = remember(focusedNodeSlug) { focusedNodeSlug }
+    val webBgInt = if (colors.isDark) AndroidColor.parseColor("#090E18") else AndroidColor.parseColor("#F8FAFC")
 
     val htmlDoc = remember(asset.id, asset.contentPayload, colors.isDark) {
-        val bg = if (colors.isDark) "#0B0D12" else "#F8FAFC"
-        val fg = if (colors.isDark) "#F3F4F6" else "#0F172A"
+        val bg = if (colors.isDark) "#090e18" else "#f8fafc"
+        val fg = if (colors.isDark) "#f8fafc" else "#0f172a"
+        val themeClass = if (colors.isDark) "theme-dark" else "theme-light"
         """
 <!DOCTYPE html>
-<html>
+<html class="$themeClass">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.5, user-scalable=yes" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&family=Poppins:wght@400;500;600;700;800&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet" />
 <style>
+  :root {
+    --vis-bg: #090e18;
+    --vis-surface: #111827;
+    --vis-surface-card: #162032;
+    --vis-border: #24324a;
+    --vis-blue: #38bdf8;
+    --vis-blue-dim: rgba(56, 189, 248, 0.12);
+    --vis-green: #10b981;
+    --vis-green-dim: rgba(16, 185, 129, 0.12);
+    --vis-purple: #a855f7;
+    --vis-purple-dim: rgba(168, 85, 247, 0.12);
+    --vis-amber: #f59e0b;
+    --vis-amber-dim: rgba(245, 158, 11, 0.12);
+    --vis-rose: #f43f5e;
+    --vis-rose-dim: rgba(244, 63, 94, 0.12);
+    --vis-text: #f8fafc;
+    --vis-text-muted: #94a3b8;
+  }
   * { box-sizing: border-box; }
   html, body {
-    margin: 0; padding: 8px;
-    width: 100%; height: 100%;
+    margin: 0;
+    padding: 8px;
+    width: 100%;
+    height: 100%;
     background: $bg;
     color: $fg;
-    display: flex; align-items: center; justify-content: center;
+    font-family: 'Poppins', 'Noto Sans Ethiopic', -apple-system, BlinkMacSystemFont, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     overflow: hidden;
+    -webkit-font-smoothing: antialiased;
   }
-  .vis-card { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
-  svg { width: 100% !important; height: auto !important; max-height: 100%; display: block; }
-  svg.vis-desktop { display: none; }
-  svg.vis-mobile { display: block; }
-  @media (min-width: 768px) {
-    svg.vis-desktop { display: block; }
-    svg.vis-mobile { display: none; }
+  .vis-card {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-shadow: none !important;
   }
-  .vis-card[data-active-node] .vis-node { opacity: 0.28; transition: opacity 0.35s ease, filter 0.35s ease; }
-  .vis-card[data-active-node] .vis-node.is-focused { opacity: 1 !important; filter: drop-shadow(0 0 8px rgba(62,228,192,0.55)); }
+  .vis-head, .vis-badge, .vis-title { display: none !important; }
+  .vis-box {
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    overflow: hidden;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    padding: 0 !important;
+  }
+  svg.vis-desktop { display: none !important; }
+  svg.vis-mobile { display: block !important; }
+  svg:only-of-type { display: block !important; }
+  svg {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    display: block;
+    object-fit: contain;
+    font-family: 'Poppins', 'Noto Sans Ethiopic', sans-serif;
+  }
+  svg text {
+    font-family: 'Poppins', 'Noto Sans Ethiopic', sans-serif;
+  }
+  .vis-card .vis-node {
+    transition: opacity 0.28s ease;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .vis-card[data-active-node] .vis-node:not(.is-focused) {
+    opacity: 0.16 !important;
+    pointer-events: none;
+  }
+  .vis-card[data-active-node] .vis-node.is-focused {
+    opacity: 1 !important;
+    transform: none;
+  }
+  .theme-light .vis-box text[fill="#fff"],
+  .theme-light .vis-box text[fill="#ffffff"],
+  .theme-light .vis-box text[fill="#f8fafc"] { fill: #0f172a !important; }
+  .theme-light .vis-box text[fill="#94a3b8"] { fill: #475569 !important; }
+  .theme-light .vis-box line[stroke="#253554"],
+  .theme-light .vis-box line[stroke="#273754"] { stroke: #cbd5e1 !important; }
+  .theme-light .vis-box circle[fill="#0f172a"],
+  .theme-light .vis-box circle[fill="#090e18"] { fill: #f1f5f9 !important; stroke: #0284c7 !important; }
+  .theme-light .vis-box circle[fill="#0d1b30"] { fill: #e0f2fe !important; }
+  .theme-light .vis-box circle[fill="#251233"],
+  .theme-light .vis-box circle[fill="#2d123d"] { fill: #f3e8ff !important; }
+  .theme-light .vis-box rect[fill="#1b253b"],
+  .theme-light .vis-box rect[fill="#162032"],
+  .theme-light .vis-box rect[fill="#1a253a"] { fill: #f1f5f9 !important; stroke: #0284c7 !important; }
+  .theme-light .vis-box rect[fill="#0d233a"] { fill: #e0f2fe !important; }
+  .theme-light .vis-box rect[fill="#3b270c"] { fill: #fef3c7 !important; }
+  .theme-light .vis-box rect[fill="#073024"] { fill: #d1fae5 !important; }
+  .theme-light .vis-box path[stroke="#223352"],
+  .theme-light .vis-box path[stroke="#253554"] { stroke: #94a3b8 !important; }
 </style>
 </head>
 <body>
 ${asset.contentPayload.orEmpty()}
 <script>
   var camAnim = null;
+  window.__diagramReady = false;
+  window.__pendingFocusSlug = null;
+
+  function findActiveSvg() {
+    return document.querySelector('svg.vis-mobile') || document.querySelector('svg');
+  }
+
   function animateBox(svg, targetStr) {
     if (!svg || !targetStr) return;
-    var t = targetStr.trim().split(/\s+/).map(Number);
+    var t = String(targetStr).trim().split(/\s+/).map(Number);
     if (t.length !== 4 || t.some(isNaN)) return;
     cancelAnimationFrame(camAnim);
     var curStr = svg.getAttribute('viewBox') || targetStr;
@@ -336,50 +441,135 @@ ${asset.contentPayload.orEmpty()}
     }
     camAnim = requestAnimationFrame(step);
   }
-  window.focusDiagramNode = function(slug) {
+
+  function applyFocusNow(slug) {
     var card = document.querySelector('.vis-card') || document.body;
-    var svg = document.querySelector('svg.vis-mobile') || document.querySelector('svg');
-    if (svg && !svg.getAttribute('data-default-view')) {
-      svg.setAttribute('data-default-view', svg.getAttribute('viewBox') || '0 0 360 520');
+    var svg = findActiveSvg();
+    if (svg) {
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      if (!svg.getAttribute('data-default-view')) {
+        var initVb = svg.getAttribute('viewBox');
+        if (!initVb && typeof svg.getBBox === 'function') {
+          try {
+            var fb = svg.getBBox();
+            if (fb && fb.width > 0 && fb.height > 0) {
+              initVb = [fb.x - 16, fb.y - 16, fb.width + 32, fb.height + 32].map(function(v){ return v.toFixed(2); }).join(' ');
+            }
+          } catch (e) {}
+        }
+        svg.setAttribute('data-default-view', initVb || '0 0 360 520');
+      }
     }
     var defView = svg ? svg.getAttribute('data-default-view') : null;
-    if (!slug || slug === 'overview' || slug === 'reset') {
+    if (!slug || slug === 'overview' || slug === 'reset' || slug === 'none') {
       card.removeAttribute('data-active-node');
       card.querySelectorAll('.vis-node').forEach(function(n){ n.classList.remove('is-focused'); });
       if (svg && defView) animateBox(svg, defView);
       return;
     }
+
     var norm = String(slug).trim().toLowerCase();
     var targetEl = null;
+    card.querySelectorAll('.vis-node').forEach(function(n) {
+      var a = (n.getAttribute('data-node') || '').trim().toLowerCase();
+      if (a === norm || a === 'node-' + norm || 'node-' + a === norm) {
+        if (!targetEl || (svg && svg.contains(n))) targetEl = n;
+      }
+    });
+
+    if (!targetEl) {
+      card.removeAttribute('data-active-node');
+      card.querySelectorAll('.vis-node').forEach(function(n){ n.classList.remove('is-focused'); });
+      if (svg && defView) animateBox(svg, defView);
+      return;
+    }
+
     card.setAttribute('data-active-node', slug);
     card.querySelectorAll('.vis-node').forEach(function(n) {
       var a = (n.getAttribute('data-node') || '').trim().toLowerCase();
       var m = (a === norm || a === 'node-' + norm || 'node-' + a === norm);
       n.classList.toggle('is-focused', m);
-      if (m && svg && svg.contains(n)) targetEl = n;
     });
-    if (targetEl && svg) {
-      var boxStr = targetEl.getAttribute('data-focus-box');
-      if (!boxStr && typeof targetEl.getBBox === 'function') {
+
+    if (svg) {
+      var boxStr = null;
+      if (typeof targetEl.getBBox === 'function') {
         try {
-          var b = targetEl.getBBox();
-          if (b && b.width > 0) {
-            boxStr = [b.x - 14, b.y - 14, b.width + 28, b.height + 28].map(function(v){ return v.toFixed(2); }).join(' ');
+          var rawBox = targetEl.getBBox();
+          if (rawBox && rawBox.width > 0 && rawBox.height > 0) {
+            var tx = 0;
+            var ty = 0;
+            if (targetEl.transform && targetEl.transform.baseVal && targetEl.transform.baseVal.numberOfItems > 0) {
+              for (var i = 0; i < targetEl.transform.baseVal.numberOfItems; i++) {
+                var item = targetEl.transform.baseVal.getItem(i);
+                if (item.type === 2) {
+                  tx += item.matrix.e;
+                  ty += item.matrix.f;
+                }
+              }
+            }
+            var bx = rawBox.x + tx;
+            var by = rawBox.y + ty;
+            var bw = rawBox.width;
+            var bh = rawBox.height;
+            var padX = Math.max(24, bw * 0.18);
+            var padY = Math.max(20, bh * 0.16);
+            var vx = bx - padX;
+            var vy = by - padY;
+            var vw = bw + padX * 2;
+            var vh = bh + padY * 2;
+            if (defView) {
+              var d = defView.trim().split(/\s+/).map(Number);
+              if (d.length === 4 && !d.some(isNaN)) {
+                var left = Math.max(d[0] - 12, vx);
+                var right = Math.min(d[0] + d[2] + 12, vx + vw);
+                var top = Math.max(d[1] - 12, vy);
+                var bottom = Math.min(d[1] + d[3] + 12, vy + vh);
+                vx = left;
+                vy = top;
+                vw = Math.max(bw + 44, right - left);
+                vh = Math.max(bh + 36, bottom - top);
+              }
+            }
+            boxStr = [vx, vy, vw, vh].map(function(v){ return v.toFixed(2); }).join(' ');
           }
-        } catch(e){}
+        } catch (e) {}
       }
+      if (!boxStr) boxStr = targetEl.getAttribute('data-focus-box');
       if (boxStr) animateBox(svg, boxStr);
     }
+  }
+
+  window.focusDiagramNode = function(slug) {
+    window.__pendingFocusSlug = slug;
+    if (!window.__diagramReady) return;
+    applyFocusNow(slug);
   };
+
+  window.__markDiagramReady = function() {
+    window.__diagramReady = true;
+    applyFocusNow(window.__pendingFocusSlug);
+  };
+
+  window.addEventListener('DOMContentLoaded', function() {
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function() {
+        window.__markDiagramReady();
+      }).catch(function() {
+        window.__markDiagramReady();
+      });
+    }
+    setTimeout(window.__markDiagramReady, 220);
+  });
 </script>
 </body>
 </html>
         """.trimIndent()
     }
 
-    LaunchedEffect(focusedNodeSlug, webViewRef) {
+    LaunchedEffect(focusedNodeSlug, webViewRef, htmlDoc) {
         val arg = if (focusedNodeSlug.isNullOrBlank()) "null" else JSONObject.quote(focusedNodeSlug)
-        webViewRef?.evaluateJavascript("window.focusDiagramNode($arg);", null)
+        webViewRef?.evaluateJavascript("window.focusDiagramNode && window.focusDiagramNode($arg);", null)
     }
 
     DisposableEffect(Unit) {
@@ -389,8 +579,8 @@ ${asset.contentPayload.orEmpty()}
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (colors.isDark) Color(0xFF090E18) else Color(0xFFF8FAFC))
     ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -400,16 +590,36 @@ ${asset.contentPayload.orEmpty()}
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
+                    setBackgroundColor(webBgInt)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = false
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.textZoom = 100
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            val arg = if (latestFocusSlug.isNullOrBlank()) "null" else JSONObject.quote(latestFocusSlug)
+                            view?.evaluateJavascript(
+                                "window.__pendingFocusSlug = $arg; window.__markDiagramReady && window.__markDiagramReady();",
+                                null
+                            )
+                        }
+                    }
+                    tag = htmlDoc
                     loadDataWithBaseURL("https://linkup.local/", htmlDoc, "text/html", "UTF-8", null)
                     webViewRef = this
+                }
+            },
+            update = { view ->
+                view.setBackgroundColor(webBgInt)
+                if (view.tag != htmlDoc) {
+                    view.tag = htmlDoc
+                    view.loadDataWithBaseURL("https://linkup.local/", htmlDoc, "text/html", "UTF-8", null)
                 }
             }
         )
     }
 }
-
 @Composable
 fun MironSpecimenImageCard(
     asset: CourseVisualAsset,
@@ -474,54 +684,66 @@ fun MironTextbookStageView(
     }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
-    val highlightedContent = remember(pageRow.contentJson, blockCue.blockIndex, blockCue.sentencePhrase, blockCue.sentenceIndex, singleBlockOnly) {
-        val fullHighlighted = applyLiveHighlightToBlocks(
+    val (highlightedContent, effectiveBlockIdx) = remember(pageRow.contentJson, blockCue.blockIndex, blockCue.sentencePhrase, blockCue.sentenceIndex, singleBlockOnly) {
+        val (fullHighlighted, resolvedIdx) = applyLiveHighlightWithIndex(
             blocksJson = pageRow.contentJson,
             blockIndex = blockCue.blockIndex,
             phrase = blockCue.sentencePhrase,
-            sentenceIndex = blockCue.sentenceIndex
+            sentenceIndex = blockCue.sentenceIndex,
+            autoLocateBlock = true
         )
-        if (!singleBlockOnly || blockCue.blockIndex < 0) {
-            fullHighlighted
+        if (!singleBlockOnly || resolvedIdx < 0) {
+            fullHighlighted to resolvedIdx
         } else {
             try {
                 val arrStr = fullHighlighted?.toString().orEmpty()
                 val arr = org.json.JSONArray(arrStr)
                 val single = org.json.JSONArray()
-                if (blockCue.blockIndex in 0 until arr.length()) {
-                    single.put(arr.get(blockCue.blockIndex))
+                if (resolvedIdx in 0 until arr.length()) {
+                    single.put(arr.get(resolvedIdx))
                 }
                 if (single.length() > 0) {
-                    kotlinx.serialization.json.Json.parseToJsonElement(single.toString())
-                } else fullHighlighted
+                    kotlinx.serialization.json.Json.parseToJsonElement(single.toString()) to 0
+                } else fullHighlighted to resolvedIdx
             } catch (_: Exception) {
-                fullHighlighted
+                fullHighlighted to resolvedIdx
             }
         }
     }
 
-    val htmlDoc = remember(pageRow.pageNumber, highlightedContent, colors.isDark, customCss) {
+    val webBgInt = if (colors.isDark) AndroidColor.parseColor("#141416") else AndroidColor.parseColor("#FFFFFF")
+
+    val htmlDoc = remember(pageRow.pageNumber, highlightedContent, effectiveBlockIdx, singleBlockOnly, colors.isDark, customCss) {
         val extraCss = """
             ${customCss.orEmpty()}
-            #book-layer { width: 100% !important; padding: 12px 0 40px 0 !important; gap: 0 !important; }
-            .page-canvas { width: 100% !important; min-height: auto !important; padding: 20px 18px !important; box-shadow: none !important; }
-            .miron-active-sentence {
-                background: rgba(62, 228, 192, 0.34) !important;
-                color: inherit !important;
-                border-radius: 5px;
+            html, body { width: 100% !important; max-width: 100% !important; overflow-x: hidden !important; background-color: var(--page-bg) !important; }
+            #book-layer { width: 100% !important; max-width: 100% !important; padding: 8px 0 44px 0 !important; gap: 0 !important; }
+            .page-wrapper { width: 100% !important; content-visibility: visible !important; contain-intrinsic-size: none !important; gap: 0 !important; }
+            .page-canvas { width: 100% !important; max-width: 100% !important; min-height: auto !important; padding: 18px 16px 28px 16px !important; box-shadow: none !important; border: none !important; }
+            .page-canvas .book-block { font-size: 15px !important; line-height: 1.58 !important; word-break: break-word; }
+            .page-canvas.is-spotlight-active .block-target-wrapper:not(.is-focused) { opacity: 0.4; transition: opacity 0.25s ease; }
+            .block-target-wrapper.is-focused { opacity: 1 !important; border-left: 3.5px solid #38bdf8; padding-left: 12px !important; margin-left: -12px !important; background: linear-gradient(90deg, rgba(56, 189, 248, 0.12) 0%, transparent 100%); border-radius: 4px; }
+            mark.miron-active-sentence, .miron-active-sentence {
+                background-color: rgba(254, 240, 138, 0.88) !important;
+                color: #000000 !important;
+                -webkit-text-fill-color: #000000 !important;
+                border-radius: 3px;
                 padding: 1px 4px;
-                box-shadow: 0 0 10px rgba(62, 228, 192, 0.25);
+                box-decoration-break: clone;
+                -webkit-box-decoration-break: clone;
+                box-shadow: 0 0 8px rgba(254, 240, 138, 0.45);
+                font-weight: 600;
             }
         """.trimIndent()
 
-        val doc = BookHtmlBuilder.buildDocumentHtml(
+        val rawDoc = BookHtmlBuilder.buildDocumentHtml(
             pages = listOf(
                 BookPage(
                     id = "live-${pageRow.pageNumber}",
                     pageNumber = pageRow.pageNumber,
                     pageKey = "page-${pageRow.pageNumber}",
                     contentJson = highlightedContent,
-                    isCover = true
+                    isCover = singleBlockOnly
                 )
             ),
             bookTitle = book.title,
@@ -535,19 +757,37 @@ fun MironTextbookStageView(
             theme = if (colors.isDark) "dark" else "light",
             initialPage = 1
         )
-        val scrollHook = """
+        val mobileDoc = rawDoc.replace(
+            Regex("""<meta\s+name="viewport"[^>]*>""", RegexOption.IGNORE_CASE),
+            """<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=0.5, maximum-scale=3.0, user-scalable=yes" />"""
+        )
+        val focusIdx = if (singleBlockOnly) -1 else effectiveBlockIdx
+        val focusHook = """
             <script>
-              setTimeout(function(){
-                var m = document.querySelector('.miron-active-sentence');
-                if (m && m.scrollIntoView) m.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }, 150);
+              (function() {
+                var targetIdx = $focusIdx;
+                setTimeout(function() {
+                  var wraps = document.querySelectorAll('.block-target-wrapper');
+                  var canvas = document.querySelector('.page-canvas');
+                  if (targetIdx >= 0 && targetIdx < wraps.length) {
+                    if (canvas) canvas.classList.add('is-spotlight-active');
+                    wraps[targetIdx].classList.add('is-focused');
+                  }
+                  var m = document.querySelector('.miron-active-sentence') || document.querySelector('.block-target-wrapper.is-focused');
+                  if (m && m.scrollIntoView) m.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 140);
+              })();
             </script>
         """.trimIndent()
-        doc.replace("</body>", "$scrollHook</body>")
+        mobileDoc.replace("</body>", "$focusHook</body>")
     }
 
     LaunchedEffect(htmlDoc, webViewRef) {
-        webViewRef?.loadDataWithBaseURL(LinkUpConfig.GATEWAY_BASE, htmlDoc, "text/html", "UTF-8", null)
+        val wv = webViewRef ?: return@LaunchedEffect
+        if (wv.tag != htmlDoc) {
+            wv.tag = htmlDoc
+            wv.loadDataWithBaseURL(LinkUpConfig.GATEWAY_BASE, htmlDoc, "text/html", "UTF-8", null)
+        }
     }
 
     DisposableEffect(Unit) {
@@ -558,6 +798,7 @@ fun MironTextbookStageView(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
+            .background(if (colors.isDark) Color(0xFF141416) else Color.White)
             .border(1.dp, colors.border, RoundedCornerShape(18.dp))
     ) {
         AndroidView(
@@ -568,11 +809,19 @@ fun MironTextbookStageView(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
+                    setBackgroundColor(webBgInt)
                     settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = false
+                    settings.domStorageEnabled = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.textZoom = 100
+                    tag = htmlDoc
                     loadDataWithBaseURL(LinkUpConfig.GATEWAY_BASE, htmlDoc, "text/html", "UTF-8", null)
                     webViewRef = this
                 }
+            },
+            update = { view ->
+                view.setBackgroundColor(webBgInt)
             }
         )
     }
