@@ -98,7 +98,7 @@ fun MironStudioStage(
     onCycleSpeed: () -> Unit,
     onSelectSection: (ChapterSectionPreview) -> Unit,
     onStepSection: (Int) -> Unit,
-    onCompleteQuizCheckpoint: (Double) -> Unit,
+    onQuizCompleted: (Double, List<MissedQuizQuestion>) -> Unit,
     onOpenLiveQA: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -186,39 +186,13 @@ fun MironStudioStage(
 
             when {
                 quizCue != null -> {
-                    // Wave 3 plugs full MironQuizCard right here!
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .sleekCard(
-                                    shape = RoundedCornerShape(22.dp),
-                                    containerColor = colors.surfaceElevated,
-                                    accentGlow = colors.accentTeal
-                                )
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(LinkUpIcons.Brain, contentDescription = null, tint = colors.accentTeal, modifier = Modifier.size(34.dp))
-                            Text(t("ml_checkpoint_quiz", "CHECKPOINT QUIZ"), color = colors.accentTeal, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                text = "Interactive checkpoint quizzes unlock in Wave 3! Tap below to continue the audio lecture.",
-                                color = colors.textSecondary,
-                                fontSize = 13.5.sp,
-                                textAlign = TextAlign.Center
-                            )
-                            SleekPrimaryButton(
-                                text = t("ml_continue_lecture", "Continue Lecture"),
-                                leadingIcon = LinkUpIcons.Play,
-                                onClick = {
-                                    onCompleteQuizCheckpoint(quizCue.time)
-                                    onTogglePlay()
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                    MironCheckpointQuizCard(
+                        quizCue = quizCue,
+                        t = t,
+                        onComplete = { missed ->
+                            onQuizCompleted(quizCue.time, missed)
                         }
-                    }
+                    )
                 }
                 cardData != null -> {
                     MironBookendStageCard(
