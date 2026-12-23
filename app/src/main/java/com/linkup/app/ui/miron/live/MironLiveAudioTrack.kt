@@ -5,19 +5,20 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.util.Base64
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 import kotlin.math.min
 
-class MironLiveAudioTrack(private val scope: CoroutineScope) {
+class MironLiveAudioTrack(@Suppress("UNUSED_PARAMETER") private val scope: CoroutineScope) {
     private val sampleRate = 24000
-    private val audioDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val executor = Executors.newSingleThreadExecutor()
     private var track: AudioTrack? = null
     private val samplesWritten = AtomicLong(0L)
-    private var activeChunks = 0
+    private val flushGeneration = AtomicInteger(0)
+    @Volatile private var isReleased = false
 
     private fun ensureTrack(): AudioTrack? {
         if (track != null && track?.state == AudioTrack.STATE_INITIALIZED) return track
@@ -71,32 +72,38 @@ class MironLiveAudioTrack(private val scope: CoroutineScope) {
     }
 
     fun enqueueBase64Pcm16(base64Data: String) {
-        if (base64Data.isBlank()) return
-        scope.launch(audioDispatcher) {
-            try {
-                val bytes = Base64.decode(base64Data, Base64.DEFAULT)
-                val evenLen = bytes.size - (bytes.size % 2)
-                if (evenLen <= 0) return@launch
+        if (base64Data.isBlank() || isReleased) return
+        val myGen = flushGeneration.get()
+        try {
+            executor.execute {
+                if (isReleased || myGen != flushGeneration.get()) return@execute
+                try {
+                    val bytes = Base64.decode(base64Data, Base64.DEFAULT)
+                    val evenLen = bytes.size - (bytes.size % 2)
+                    if (evenLen <= 0) return@execute
 
-                // Micro edge anti-pop smoothing (~1.5ms = 36 samples)
-                val samples = evenLen / 2
-                val fadeSamples = min(36, samples / 4)
-                if (fadeSamples > 0) {
-                    for (i in 0 until fadeSamples) {
-                        val factor = i.toFloat() / fadeSamples.toFloat()
-                        applySampleScale(bytes, i, factor)
-                        applySampleScale(bytes, samples - 1 - i, factor)
+                    // Micro edge anti-pop smoothing (~1.5ms = 36 samples)
+                    val samples = evenLen / 2
+                    val fadeSamples = min(36, samples / 4)
+                    if (fadeSamples > 0) {
+                        for (i in 0 until fadeSamples) {
+                            val factor = i.toFloat() / fadeSamples.toFloat()
+                            applySampleScale(bytes, i, factor)
+                            applySampleScale(bytes, samples - 1 - i, factor)
+                        }
                     }
-                }
 
-                val t = ensureTrack() ?: return@launch
-                if (t.playState != AudioTrack.PLAYSTATE_PLAYING) t.play()
-                val writtenBytes = t.write(bytes, 0, evenLen)
-                if (writtenBytes > 0) {
-                    samplesWritten.addAndGet((writtenBytes / 2).toLong())
+                    if (isReleased || myGen != flushGeneration.get()) return@execute
+                    val t = ensureTrack() ?: return@execute
+                    if (t.playState != AudioTrack.PLAYSTATE_PLAYING) t.play()
+                    val writtenBytes = t.write(bytes, 0, evenLen)
+                    if (writtenBytes > 0 && myGen == flushGeneration.get()) {
+                        samplesWritten.addAndGet((writtenBytes / 2).toLong())
+                    }
+                } catch (_: Exception) {
                 }
-            } catch (_: Exception) {
             }
+        } catch (_: RejectedExecutionException) {
         }
     }
 
@@ -110,21 +117,38 @@ class MironLiveAudioTrack(private val scope: CoroutineScope) {
         bytes[bIdx + 1] = ((scaled shr 8) and 0xFF).toByte()
     }
 
+    private fun releaseTrackLocked() {
+        try {
+            track?.pause()
+            track?.flush()
+            track?.release()
+        } catch (_: Exception) {}
+        track = null
+        samplesWritten.set(0L)
+    }
+
     fun stopAndFlush() {
-        scope.launch(audioDispatcher) {
-            try {
-                track?.pause()
-                track?.flush()
-                track?.release()
-            } catch (_: Exception) {}
-            track = null
-            samplesWritten.set(0L)
-            activeChunks = 0
+        flushGeneration.incrementAndGet()
+        samplesWritten.set(0L)
+        if (isReleased) return
+        try {
+            executor.execute { releaseTrackLocked() }
+        } catch (_: RejectedExecutionException) {
         }
     }
 
     fun release() {
-        stopAndFlush()
-        try { audioDispatcher.close() } catch (_: Exception) {}
+        if (isReleased) return
+        isReleased = true
+        flushGeneration.incrementAndGet()
+        samplesWritten.set(0L)
+        try {
+            executor.execute {
+                releaseTrackLocked()
+                executor.shutdown()
+            }
+        } catch (_: RejectedExecutionException) {
+            executor.shutdown()
+        }
     }
 }
