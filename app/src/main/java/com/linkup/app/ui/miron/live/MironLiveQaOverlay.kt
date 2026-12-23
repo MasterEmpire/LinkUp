@@ -56,6 +56,7 @@ import org.json.JSONObject
 import com.linkup.app.ui.components.bounceClick
 import com.linkup.app.ui.components.sleekCard
 import com.linkup.app.ui.components.MironConnectionRing
+import com.linkup.app.ui.components.MironRingState
 import com.linkup.app.ui.components.MironVoiceEqualizer
 import com.linkup.app.ui.theme.LinkUpIcons
 import com.linkup.app.ui.theme.LinkUpTheme
@@ -164,9 +165,16 @@ fun MironLiveQaOverlay(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val qaRingState = when {
+                    state.connectionState == "error" -> MironRingState.ERROR
+                    state.connectionState == "connecting" || state.connectionState == "reconnecting" -> MironRingState.CONNECTING
+                    isThinking -> MironRingState.THINKING
+                    isSpeaking || isBridging -> MironRingState.SPEAKING
+                    else -> MironRingState.IDLE
+                }
                 Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                     MironConnectionRing(
-                        isConnected = state.connectionState == "ready" || isSpeaking,
+                        ringState = qaRingState,
                         size = 44.dp
                     )
                     AsyncImage(
