@@ -43,6 +43,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.linkup.app.data.AppTab
+import com.linkup.app.data.MironHistoryItem
 import com.linkup.app.ui.components.MagicBottomNav
 import com.linkup.app.ui.components.SleekModalDialog
 import com.linkup.app.ui.components.SleekPrimaryButton
@@ -246,10 +247,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                     }
                 }
             }
-            // Fullscreen Native Math Step Visualizer Overlay
-            if (state.isMathVisualizerOpen) {
-                MathVisualizerScreen(onClose = vm::closeMathVisualizer)
-            }
+            // MathVisualizerScreen mounted above MironChatScreen below so AI math lessons open on top
 
             // Fullscreen Native Flashcards Pavilion Overlay
             if (state.isFlashcardsOpen) {
@@ -440,13 +438,19 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                     t = t,
                     onClearLaunchPayload = vm::clearMironLaunchPayload,
                     onOpenPremium = vm::openPremium,
+                    onOpenMathLesson = vm::openMathLesson,
                     onVoiceSoonToast = {
                         Toast.makeText(context, "Miron Live Voice arrives in the Voice phase!", Toast.LENGTH_SHORT).show()
                     },
-                    onWidgetWave2Toast = { label ->
-                        Toast.makeText(context, "$label interactive widget arrives in Miron Wave 2!", Toast.LENGTH_SHORT).show()
-                    },
                     onClose = vm::closeMiron
+                )
+            }
+
+            // Fullscreen Native Math Step Visualizer Overlay (sits above MironChatScreen so live math lessons appear on top)
+            if (state.isMathVisualizerOpen) {
+                MathVisualizerScreen(
+                    initialLessonJson = state.activeMathLessonJson,
+                    onClose = vm::closeMathVisualizer
                 )
             }
             if (state.isPremiumOpen && state.userProfile != null && state.session != null) {
@@ -523,6 +527,18 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                     onProgressDwell = vm::syncBookDwell,
                     onPageUpdated = vm::updateLastReadPage,
                     onShareToConnect = vm::shareBookQuoteToConnect,
+                    onExpandMiniMiron = { msgs, ctx ->
+                        vm.openMironWithHistory(
+                            history = msgs.map {
+                                MironHistoryItem(
+                                    side = if (it.isUser) "user" else "miron",
+                                    text = it.text
+                                )
+                            },
+                            title = ctx.bookTitle,
+                            courseCode = ctx.courseCode.ifBlank { null }
+                        )
+                    },
                     onClose = vm::closeBook
                 )
             }
