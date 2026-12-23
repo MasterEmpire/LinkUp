@@ -2,6 +2,7 @@ plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
     id 'org.jetbrains.kotlin.plugin.serialization'
+    id 'org.jetbrains.kotlin.plugin.compose'
 }
 
 android {
@@ -22,10 +23,6 @@ android {
 
     buildFeatures {
         compose true
-    }
-    
-    composeOptions {
-        kotlinCompilerExtensionVersion '1.5.14'
     }
 
     buildTypes {
@@ -62,4 +59,5 @@ dependencies {
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3'
     implementation 'io.coil-kt:coil-compose:2.6.0'
     implementation 'dev.chrisbanes.haze:haze:0.7.3'
+    implementation 'com.adamglin:phosphor-icon:1.0.0'
 }
