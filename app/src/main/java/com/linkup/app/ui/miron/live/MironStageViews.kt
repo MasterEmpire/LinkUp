@@ -58,6 +58,7 @@ import com.linkup.app.data.BookPageBlockRow
 import com.linkup.app.data.CourseVisualAsset
 import com.linkup.app.data.LinkUpConfig
 import com.linkup.app.ui.components.sleekCard
+import com.linkup.app.ui.components.MironVoiceEqualizer
 import com.linkup.app.ui.reader.BookHtmlBuilder
 import com.linkup.app.ui.theme.LinkUpIcons
 import com.linkup.app.ui.theme.LinkUpTheme
@@ -203,15 +204,13 @@ fun MironBookendStageCard(
                     modifier = Modifier
                         .clip(RoundedCornerShape(99.dp))
                         .background(if (isSpeaking) colors.accentTeal.copy(alpha = 0.16f) else colors.bg)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        if (isSpeaking) LinkUpIcons.Sparkles else LinkUpIcons.Pause,
-                        contentDescription = null,
-                        tint = if (isSpeaking) colors.accentTeal else colors.textSecondary,
-                        modifier = Modifier.size(11.dp)
+                    MironVoiceEqualizer(
+                        isSpeaking = isSpeaking,
+                        barColor = if (isSpeaking) colors.accentTeal else colors.textSecondary
                     )
                     Text(
                         text = if (isSpeaking) t("ml_card_speaking", "Speaking") else t("ml_card_paused", "Paused"),
@@ -414,9 +413,11 @@ ${asset.contentPayload.orEmpty()}
 @Composable
 fun MironSpecimenImageCard(
     asset: CourseVisualAsset,
+    onImageError: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LinkUpTheme.colors
+    val proxied = proxyMironUrl(asset.imageUrl)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -425,9 +426,10 @@ fun MironSpecimenImageCard(
             .border(1.dp, colors.border, RoundedCornerShape(18.dp))
     ) {
         AsyncImage(
-            model = proxyMironUrl(asset.imageUrl),
+            model = proxied,
             contentDescription = asset.title,
             contentScale = ContentScale.Fit,
+            onError = { if (proxied.isNotBlank()) onImageError?.invoke(proxied) },
             modifier = Modifier.fillMaxSize().padding(8.dp)
         )
         Box(
@@ -458,6 +460,7 @@ fun MironTextbookStageView(
     pageOffset: Int,
     pageRow: BookPageBlockRow,
     blockCue: LiveBlockCue,
+    singleBlockOnly: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -471,13 +474,30 @@ fun MironTextbookStageView(
     }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
-    val highlightedContent = remember(pageRow.contentJson, blockCue.blockIndex, blockCue.sentencePhrase, blockCue.sentenceIndex) {
-        applyLiveHighlightToBlocks(
+    val highlightedContent = remember(pageRow.contentJson, blockCue.blockIndex, blockCue.sentencePhrase, blockCue.sentenceIndex, singleBlockOnly) {
+        val fullHighlighted = applyLiveHighlightToBlocks(
             blocksJson = pageRow.contentJson,
             blockIndex = blockCue.blockIndex,
             phrase = blockCue.sentencePhrase,
             sentenceIndex = blockCue.sentenceIndex
         )
+        if (!singleBlockOnly || blockCue.blockIndex < 0) {
+            fullHighlighted
+        } else {
+            try {
+                val arrStr = fullHighlighted?.toString().orEmpty()
+                val arr = org.json.JSONArray(arrStr)
+                val single = org.json.JSONArray()
+                if (blockCue.blockIndex in 0 until arr.length()) {
+                    single.put(arr.get(blockCue.blockIndex))
+                }
+                if (single.length() > 0) {
+                    kotlinx.serialization.json.Json.parseToJsonElement(single.toString())
+                } else fullHighlighted
+            } catch (_: Exception) {
+                fullHighlighted
+            }
+        }
     }
 
     val htmlDoc = remember(pageRow.pageNumber, highlightedContent, colors.isDark, customCss) {
