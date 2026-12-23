@@ -86,13 +86,13 @@ fun MironQuizReviewStage(
     val isPromptFocused = focusedOptId == "question"
     val isTf = activeQ.type == "tf"
 
-    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Prompt Card
             Column(
@@ -104,8 +104,8 @@ fun MironQuizReviewStage(
                         containerColor = colors.surfaceElevated,
                         accentGlow = if (isPromptFocused) colors.accentTeal else null
                     )
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = if (isTf) t("ml_qr_tf", "TRUE / FALSE") else t("ml_qr_mc", "MULTIPLE CHOICE"),
@@ -117,10 +117,10 @@ fun MironQuizReviewStage(
                 Text(
                     text = activeQ.prompt,
                     color = colors.textPrimary,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
-                    lineHeight = 23.sp
+                    lineHeight = 21.sp
                 )
             }
 
@@ -136,7 +136,7 @@ fun MironQuizReviewStage(
                         .clip(RoundedCornerShape(14.dp))
                         .background(accent.copy(alpha = if (isFocused) 0.18f else 0.08f))
                         .border(if (isFocused) 1.8.dp else 1.dp, accent.copy(alpha = if (isFocused) 1f else 0.45f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
