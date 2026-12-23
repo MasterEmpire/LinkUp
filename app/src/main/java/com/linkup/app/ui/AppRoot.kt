@@ -74,6 +74,8 @@ import com.linkup.app.ui.profile.PremiumUpgradeScreen
 import com.linkup.app.ui.profile.MissionControlScreen
 import com.linkup.app.ui.profile.ObservatoryScreen
 import com.linkup.app.ui.miron.MironChatScreen
+import com.linkup.app.ui.miron.live.FloatingMironOrb
+import com.linkup.app.ui.miron.live.MironLiveSessionScreen
 import com.linkup.app.ui.profile.PrivacySecurityScreen
 import com.linkup.app.ui.profile.ProfileEditorScreen
 import com.linkup.app.ui.profile.ProfileScreen
@@ -152,6 +154,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                     t = t,
                                     onNavigateTab = vm::setTab,
                                     onOpenMiron = { prompt -> vm.openMiron(prompt) },
+                                    onOpenMironLive = { vm.openMironLive() },
                                     onOpenPremium = vm::openPremium,
                                     onOpenAbout = vm::openSupportAbout,
                                     onShowSoonToast = { msg ->
@@ -168,6 +171,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                     t = t,
                                     onNavigateTab = vm::setTab,
                                     onOpenMiron = { vm.openMiron() },
+                                    onOpenMironLive = { vm.openMironLive() },
                                     onOpenBook = { book, page ->
                                         vm.openBook(book, page)
                                     },
@@ -439,9 +443,7 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                     onClearLaunchPayload = vm::clearMironLaunchPayload,
                     onOpenPremium = vm::openPremium,
                     onOpenMathLesson = vm::openMathLesson,
-                    onVoiceSoonToast = {
-                        Toast.makeText(context, "Miron Live Voice arrives in the Voice phase!", Toast.LENGTH_SHORT).show()
-                    },
+                    onVoiceSoonToast = { vm.openMironLive() },
                     onClose = vm::closeMiron
                 )
             }
@@ -539,8 +541,30 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                             courseCode = ctx.courseCode.ifBlank { null }
                         )
                     },
+                    onOpenAudioStudio = { opened -> vm.openMironLive(initialBook = opened) },
                     onClose = vm::closeBook
                 )
+            }
+
+            // Miron Live Classroom Session & Draggable Floating Orb
+            if (state.isMironLiveOpen && state.session != null) {
+                MironLiveSessionScreen(
+                    books = state.books,
+                    initialBook = state.mironLiveInitialBook,
+                    isMinimized = state.isMironLiveMinimized,
+                    supabase = vm.supabase,
+                    storage = vm.storage,
+                    t = t,
+                    onSpeakingChanged = vm::setMironLiveSpeaking,
+                    onMinimize = vm::minimizeMironLive,
+                    onClose = vm::closeMironLive
+                )
+                if (state.isMironLiveMinimized) {
+                    FloatingMironOrb(
+                        isSpeaking = state.mironLiveIsSpeaking,
+                        onRestore = vm::restoreMironLive
+                    )
+                }
             }
 
             // Global Floating Offline / Connection Restored Pill
