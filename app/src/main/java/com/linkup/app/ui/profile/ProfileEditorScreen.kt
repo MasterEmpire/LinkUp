@@ -309,10 +309,11 @@ fun ProfileEditorScreen(
 
                 val updated = supabase.updateProfileReturning(userProfile.id, patch).getOrThrow()
                 onProfileUpdated(updated)
-                val msg = if (phoneChanged && isVerifiedTelegram) {
-                    t("editor_phone_reset_msg", "Phone number updated. Please re-verify in Privacy & Security.")
-                } else {
-                    t("editor_saved_msg", "Your profile has been securely updated.")
+                val emailChanged = email.trim() != sessionEmail.trim() && email.isNotBlank()
+                val msg = when {
+                    emailChanged -> t("editor_email_verify_msg", "Email change requested. Please check your new inbox for a verification link.")
+                    phoneChanged && isVerifiedTelegram -> t("editor_phone_reset_msg", "Phone number updated. Please re-verify in Privacy & Security.")
+                    else -> t("editor_saved_msg", "Your profile has been securely updated.")
                 }
                 alertNotice = EditorAlert(t("common_success", "Success"), msg, success = true, closeAfter = true)
             } catch (err: Exception) {
@@ -646,7 +647,7 @@ fun ProfileEditorScreen(
                         if (linkingTelegram) {
                             CircularProgressIndicator(color = Color(0xFF29A9EA), strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
                         } else {
-                            Icon(LinkUpIcons.Send, contentDescription = null, tint = Color(0xFF29A9EA), modifier = Modifier.size(14.dp))
+                            Icon(LinkUpIcons.TelegramLogo, contentDescription = null, tint = Color(0xFF29A9EA), modifier = Modifier.size(15.dp))
                             Text(
                                 t("editor_change_via_bot", "Update via Telegram"),
                                 color = Color(0xFF29A9EA),
