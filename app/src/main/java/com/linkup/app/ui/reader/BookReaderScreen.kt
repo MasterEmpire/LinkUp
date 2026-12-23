@@ -116,6 +116,7 @@ fun BookReaderScreen(
     onPageUpdated: (book: BookItem, page: Int) -> Unit,
     onShareToConnect: (ForwardPayload) -> Unit,
     onExpandMiniMiron: ((List<com.linkup.app.data.MiniMironMessage>, MiniMironContext) -> Unit)? = null,
+    onOpenAudioStudio: ((BookItem) -> Unit)? = null,
     onClose: () -> Unit
 ) {
     val colors = LinkUpTheme.colors
@@ -358,7 +359,7 @@ fun BookReaderScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(99.dp))
                             .clickable {
-                                Toast.makeText(context, "Miron Audio Studio arrives in Phase 5", Toast.LENGTH_SHORT).show()
+                                if (onOpenAudioStudio != null) onOpenAudioStudio(book)
                             }
                             .padding(horizontal = 8.dp, vertical = 5.dp)
                     ) {
