@@ -6,6 +6,7 @@ import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.bold.Archive
 import com.adamglin.phosphoricons.bold.ArrowBendUpLeft
+import com.adamglin.phosphoricons.bold.ArrowCounterClockwise
 import com.adamglin.phosphoricons.bold.ArrowLeft
 import com.adamglin.phosphoricons.bold.ArrowRight
 import com.adamglin.phosphoricons.bold.ArrowSquareOut
@@ -53,6 +54,8 @@ import com.adamglin.phosphoricons.bold.Plus
 import com.adamglin.phosphoricons.bold.Question
 import com.adamglin.phosphoricons.bold.ShareNetwork
 import com.adamglin.phosphoricons.bold.SignOut
+import com.adamglin.phosphoricons.bold.SkipBack
+import com.adamglin.phosphoricons.bold.SkipForward
 import com.adamglin.phosphoricons.bold.SlidersHorizontal
 import com.adamglin.phosphoricons.bold.Stack
 import com.adamglin.phosphoricons.bold.Target
@@ -194,4 +197,7 @@ object LinkUpIcons {
     val Camera: ImageVector get() = PhosphorIcons.Fill.Camera
     val TelegramLogo: ImageVector get() = PhosphorIcons.Fill.TelegramLogo
     val WhatsappLogo: ImageVector get() = PhosphorIcons.Fill.WhatsappLogo
+    val SkipBack: ImageVector get() = PhosphorIcons.Bold.SkipBack
+    val SkipForward: ImageVector get() = PhosphorIcons.Bold.SkipForward
+    val RotateCcw: ImageVector get() = PhosphorIcons.Bold.ArrowCounterClockwise
 }
