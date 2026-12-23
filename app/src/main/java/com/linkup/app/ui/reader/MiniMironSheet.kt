@@ -69,6 +69,7 @@ fun MiniMironSheet(
     context: MiniMironContext,
     supabase: SupabaseClient,
     t: (String, String) -> String,
+    onExpandToFullChat: ((List<MiniMironMessage>) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val colors = LinkUpTheme.colors
@@ -200,6 +201,20 @@ fun MiniMironSheet(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
+                    }
+
+                    if (onExpandToFullChat != null && messages.isNotEmpty() && !isTyping) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(colors.accentTeal.copy(alpha = 0.14f))
+                                .border(1.dp, colors.accentTeal.copy(alpha = 0.4f), CircleShape)
+                                .bounceClick { onExpandToFullChat(messages.toList()) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(LinkUpIcons.Maximize2, contentDescription = "Expand", tint = colors.accentTeal, modifier = Modifier.size(14.dp))
+                        }
                     }
 
                     Box(
