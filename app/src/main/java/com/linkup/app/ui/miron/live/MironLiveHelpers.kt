@@ -3,6 +3,7 @@ package com.linkup.app.ui.miron.live
 import com.linkup.app.data.AudioLessonStub
 import com.linkup.app.data.BookItem
 import com.linkup.app.data.LinkUpConfig
+import com.linkup.app.data.TocNode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -90,7 +91,8 @@ fun extractTagFromStub(row: AudioLessonStub): String {
 
 fun buildChaptersForBook(
     book: BookItem,
-    readyRows: List<AudioLessonStub>
+    readyRows: List<AudioLessonStub>,
+    tocNodes: List<TocNode> = emptyList()
 ): List<CourseChapterGroup> {
     val bookRows = readyRows.filter { it.bookId == book.id }
     val map = linkedMapOf<String, MutableList<AudioLessonStub>>()
@@ -142,5 +144,28 @@ fun buildChaptersForBook(
             totalDuration = totalDur,
             minPage = minPg
         )
-    }.sortedBy { it.minPage }
+    }.sortedBy { it.minPage }.toMutableList()
+
+    val readyLower = list.map { it.chapterTitle.lowercase() }
+    tocNodes.forEach { node ->
+        val title = node.title.trim()
+        if (title.isEmpty()) return@forEach
+        val covered = readyLower.any { rt ->
+            val tl = title.lowercase()
+            rt == tl || tl.contains(rt) || rt.contains(tl)
+        }
+        if (!covered) {
+            list.add(
+                CourseChapterGroup(
+                    chapterTitle = title,
+                    isReady = false,
+                    rows = emptyList(),
+                    sections = emptyList(),
+                    totalDuration = 0.0,
+                    minPage = node.page ?: 9999
+                )
+            )
+        }
+    }
+    return list
 }
