@@ -856,7 +856,7 @@ fun MironLiveSessionScreen(
                         onChromeVisibilityChanged = { vis -> isStudioChromeVisible = vis }
                     )
 
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = isStudioChromeVisible,
                         enter = fadeIn(tween(260)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { -it },
                         exit = fadeOut(tween(220)) + slideOutVertically(tween(300, easing = FastOutSlowInEasing)) { -it },
