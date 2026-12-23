@@ -157,6 +157,8 @@ fun AppRoot(vm: LinkUpViewModel = viewModel()) {
                                         }
                                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                     },
+                                    onOpenPremium = vm::openPremium,
+                                    onOpenAbout = vm::openSupportAbout,
                                     onShowSoonToast = { msg ->
                                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                     }
