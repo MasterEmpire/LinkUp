@@ -19,6 +19,7 @@ import com.linkup.app.data.LiveStudySession
 import com.linkup.app.data.SessionStorage
 import com.linkup.app.data.ProfileCompletionStatus
 import com.linkup.app.data.MironLaunchPayload
+import com.linkup.app.data.MironHistoryItem
 import com.linkup.app.data.SuggestedSquadItem
 import com.linkup.app.data.SupabaseClient
 import com.linkup.app.data.SupabaseRealtimeClient
@@ -68,6 +69,7 @@ data class LinkUpUiState(
     val isExamPavilionOpen: Boolean = false,
     val isFlashcardsOpen: Boolean = false,
     val isMathVisualizerOpen: Boolean = false,
+    val activeMathLessonJson: String? = null,
     val conversations: List<ConversationSummary> = emptyList(),
     val suggestedSquads: List<SuggestedSquadItem> = emptyList(),
     val campusClasses: List<SuggestedSquadItem> = emptyList(),
@@ -511,8 +513,13 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(isMathVisualizerOpen = true) }
     }
 
+    fun openMathLesson(lessonJson: String) {
+        telemetry.logInteraction()
+        _uiState.update { it.copy(activeMathLessonJson = lessonJson, isMathVisualizerOpen = true) }
+    }
+
     fun closeMathVisualizer() {
-        _uiState.update { it.copy(isMathVisualizerOpen = false) }
+        _uiState.update { it.copy(isMathVisualizerOpen = false, activeMathLessonJson = null) }
     }
 
     fun refreshConversations(userId: String? = _uiState.value.session?.user?.id) {
@@ -1052,6 +1059,26 @@ conversationId = null,
 
     fun clearMironLaunchPayload() {
         _uiState.update { it.copy(mironLaunchPayload = null) }
+    }
+    fun openMironWithHistory(
+        history: List<MironHistoryItem>,
+        title: String? = null,
+        courseCode: String? = null
+    ) {
+        telemetry.switchFeature("miron")
+        telemetry.logInteraction()
+        val payload = MironLaunchPayload(
+            preloadedHistory = history,
+            title = title,
+            courseCode = courseCode
+        )
+        _uiState.update {
+            it.copy(
+                activeBook = null,
+                isMironOpen = true,
+                mironLaunchPayload = payload
+            )
+        }
     }
     override fun onCleared() {
         super.onCleared()
