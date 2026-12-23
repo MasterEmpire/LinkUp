@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -149,6 +150,32 @@ fun MironLiveSessionScreen(
                 (currentTime <= s.endTime || s.endTime == 0.0)
         }
         if (idx >= 0) idx else sections.indexOfFirst { it.lessonId == lid }.coerceAtLeast(0)
+    }
+    val activeLessonCues = remember(activeLesson?.id, activeLesson?.cueTimeline) {
+        parseLessonCues(activeLesson?.cueTimeline)
+    }
+    val activeCuePageNumber = remember(activeLessonCues, currentTime) {
+        var latestPg: Int? = null
+        val tbTypes = setOf("page_block", "show_page", "page", "highlight", "block", "anchor_block")
+        for (c in activeLessonCues) {
+            if (c.time > currentTime) break
+            if (c.type in tbTypes) {
+                latestPg = c.targetRaw.trim().split(":").firstOrNull()?.toIntOrNull()
+            }
+        }
+        latestPg
+    }
+    LaunchedEffect(activeCuePageNumber, selectedBook?.id, bookMeta?.pageOffset, stage) {
+        if (stage != "studio") return@LaunchedEffect
+        val b = selectedBook ?: return@LaunchedEffect
+        val targetPg = activeCuePageNumber ?: return@LaunchedEffect
+        val offset = bookMeta?.pageOffset ?: 0
+        val candidates = listOf(targetPg, (targetPg + offset).coerceAtLeast(1)).distinct()
+        if (candidates.none { it in pageBlocks }) {
+            supabase.fetchBookPageBlocks(b.id, b.courseCode, candidates).onSuccess { rows ->
+                rows.forEach { row -> pageBlocks[row.pageNumber] = row }
+            }
+        }
     }
 
     LaunchedEffect(isPlaying, isBuffering, qaState.isStudioBridging) {
@@ -326,10 +353,16 @@ fun MironLiveSessionScreen(
 
             val offset = bookMeta?.pageOffset ?: 0
             val pagesNeeded = mutableSetOf<Int>()
-            loadedLesson.pageNumber?.let { pagesNeeded.add((it + offset).coerceAtLeast(1)) }
+            loadedLesson.pageNumber?.let {
+                pagesNeeded.add((it + offset).coerceAtLeast(1))
+                pagesNeeded.add(it.coerceAtLeast(1))
+            }
             parseLessonCues(loadedLesson.cueTimeline).forEach { c ->
                 if (c.type in setOf("page_block", "show_page", "page", "highlight", "block", "anchor_block")) {
-                    c.targetRaw.split(":").firstOrNull()?.toIntOrNull()?.let { pagesNeeded.add(it) }
+                    c.targetRaw.split(":").firstOrNull()?.toIntOrNull()?.let { pg ->
+                        pagesNeeded.add(pg)
+                        if (offset != 0) pagesNeeded.add((pg + offset).coerceAtLeast(1))
+                    }
                 }
             }
             if (pagesNeeded.isNotEmpty()) {
@@ -440,7 +473,12 @@ fun MironLiveSessionScreen(
                 )
         )
 
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
             // Header (Ghost Auto-Hide in Studio + MironConnectionRing + Equalizer)
             AnimatedVisibility(
                 visible = stage != "studio" || isStudioChromeVisible,
@@ -452,7 +490,6 @@ fun MironLiveSessionScreen(
                     .fillMaxWidth()
                     .background(colors.surface.copy(alpha = 0.92f))
                     .border(0.5.dp, colors.border)
-                    .statusBarsPadding()
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
