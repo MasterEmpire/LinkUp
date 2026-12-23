@@ -603,8 +603,19 @@ fun MironLiveSessionScreen(
                                 }
                             }
                         },
-                        onCompleteQuizCheckpoint = { qTime ->
+                        onQuizCompleted = { qTime, missed ->
                             completedQuizTimes[qTime] = true
+                            if (missed.isNotEmpty()) {
+                                Toast.makeText(
+                                    context,
+                                    "${missed.size} missed — Live Quiz Review arrives in Wave 4!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            try {
+                                mediaPlayer.start()
+                                isPlaying = true
+                            } catch (_: Exception) {}
                         },
                         onOpenLiveQA = {
                             Toast.makeText(context, "Live Voice Q&A Co-Pilot arrives in Wave 4!", Toast.LENGTH_SHORT).show()
