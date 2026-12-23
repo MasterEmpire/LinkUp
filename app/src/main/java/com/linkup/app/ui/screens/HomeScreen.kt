@@ -67,6 +67,7 @@ fun HomeScreen(
     t: (String, String) -> String,
     onNavigateTab: (AppTab) -> Unit,
     onOpenMiron: (String?) -> Unit,
+    onOpenMironLive: () -> Unit,
     onOpenPremium: () -> Unit,
     onOpenAbout: () -> Unit,
     onShowSoonToast: (String) -> Unit
@@ -332,15 +333,10 @@ fun HomeScreen(
                                 .size(38.dp)
                                 .clip(CircleShape)
                                 .background(colors.accentTeal.copy(alpha = 0.14f))
-                                .bounceClick { onShowSoonToast("Miron Live Voice arrives in Phase 5") },
+                                .bounceClick(onClick = onOpenMironLive),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = LinkUpIcons.Mic,
-                                contentDescription = "Voice",
-                                tint = colors.accentTeal,
-                                modifier = Modifier.size(17.dp)
-                            )
+                            com.linkup.app.ui.components.MironVoiceIcon(size = 34.dp)
                         }
                     }
                 }
