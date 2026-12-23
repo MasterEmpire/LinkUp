@@ -105,6 +105,7 @@ class MironLiveQaController(
     private val wsClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
+        .pingInterval(25, TimeUnit.SECONDS)
         .build()
 
     private val audioEngine = MironLiveAudioTrack(scope)
@@ -185,6 +186,16 @@ class MironLiveQaController(
         coveredQuizQs.clear()
         resumeCallback = null
         transcriptBuf.clear()
+        prevTurnTailAudioSec = 0.0
+        currentTurnEnded = false
+        currentTurnFinishedTour = false
+        tickleDispatched = false
+        turnAudioChunks = 0
+        beatDrawnNodeId = null
+        turnAutoNudged = false
+        activeEpoch = 0
+        tourBeat = 0
+        tourTopic = ""
 
         closeSlot(activeSlot, "teardown")
         activeSlot = null
@@ -192,6 +203,11 @@ class MironLiveQaController(
         standbySlot = null
 
         _state.value = QaUiState()
+    }
+
+    fun destroy() {
+        closeImmediately()
+        audioEngine.release()
     }
 
     private fun finalizeBridgeAndResume() {
@@ -524,6 +540,7 @@ class MironLiveQaController(
                     when (type) {
                         "stop_audio" -> {
                             audioEngine.stopAndFlush()
+                            prevTurnTailAudioSec = 0.0
                             synchronized(syncQueue) { syncQueue.clear() }
                         }
                         "qa_state" -> {
@@ -757,6 +774,14 @@ class MironLiveQaController(
         consecutiveFailovers = 0
         awaitingAudioSinceMs = null
         transcriptBuf.clear()
+        prevTurnTailAudioSec = 0.0
+        currentTurnEnded = false
+        currentTurnFinishedTour = false
+        tickleDispatched = false
+        turnAudioChunks = 0
+        beatDrawnNodeId = null
+        turnAutoNudged = false
+        activeEpoch = 0
     }
 
     fun openLectureSession(
@@ -871,6 +896,7 @@ class MironLiveQaController(
         val clean = rawText.trim()
         if (clean.isEmpty() || isBridging) return
         audioEngine.stopAndFlush()
+        prevTurnTailAudioSec = 0.0
         synchronized(syncQueue) { syncQueue.clear() }
         transcriptBuf.clear()
 
@@ -935,6 +961,7 @@ class MironLiveQaController(
         awaitingAudioSinceMs = null
         synchronized(syncQueue) { syncQueue.clear() }
         audioEngine.stopAndFlush()
+        prevTurnTailAudioSec = 0.0
         _state.update { it.copy(isTourActive = false, qaPhase = "idle") }
         activeSlot?.ws?.send(JSONObject().put("action", "qa_interrupt").toString())
     }
@@ -942,6 +969,7 @@ class MironLiveQaController(
     fun jumpToQuizQuestion(questionId: String) {
         if (_state.value.qaMode != "quiz_review" || isBridging) return
         audioEngine.stopAndFlush()
+        prevTurnTailAudioSec = 0.0
         synchronized(syncQueue) { syncQueue.clear() }
         transcriptBuf.clear()
         tourActive = false
@@ -984,6 +1012,7 @@ class MironLiveQaController(
             return
         }
         audioEngine.stopAndFlush()
+        prevTurnTailAudioSec = 0.0
         synchronized(syncQueue) { syncQueue.clear() }
         transcriptBuf.clear()
         tourActive = false
@@ -1021,6 +1050,7 @@ class MironLiveQaController(
             return
         }
         audioEngine.stopAndFlush()
+        prevTurnTailAudioSec = 0.0
         synchronized(syncQueue) { syncQueue.clear() }
         transcriptBuf.clear()
         tourActive = false
@@ -1082,6 +1112,7 @@ class MironLiveQaController(
             return
         }
         audioEngine.stopAndFlush()
+        prevTurnTailAudioSec = 0.0
         synchronized(syncQueue) { syncQueue.clear() }
         awaitingAudioSinceMs = null
         isBridging = true
