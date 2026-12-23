@@ -45,6 +45,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,6 +116,7 @@ fun MironStudioStage(
     isStudioBridging: Boolean = false,
     bridgeCaption: String = "",
     onSkipBridge: (() -> Unit)? = null,
+    onChromeVisibilityChanged: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LinkUpTheme.colors
@@ -118,8 +132,36 @@ fun MironStudioStage(
         buildKaraokeChunks(words)
     }
 
-    val stageSnap = remember(cues, currentTime, visualAssets, completedQuizTimes) {
-        resolveStageAtTime(cues, currentTime, visualAssets, completedQuizTimes)
+    val brokenImageUrls = remember(activeLesson.id) { mutableStateMapOf<String, Boolean>() }
+    val filteredVisualAssets = remember(visualAssets.toMap(), brokenImageUrls.toMap()) {
+        visualAssets.filterValues { a ->
+            val u = proxyMironUrl(a.imageUrl)
+            u.isBlank() || brokenImageUrls[u] != true
+        }
+    }
+    val rawStageSnap = remember(cues, currentTime, filteredVisualAssets, completedQuizTimes) {
+        resolveStageAtTime(cues, currentTime, filteredVisualAssets, completedQuizTimes)
+    }
+    val stageSnap = remember(rawStageSnap, brokenImageUrls.toMap()) {
+        val imgOk = rawStageSnap.activeImageAsset?.let { a ->
+            val u = proxyMironUrl(a.imageUrl)
+            u.isBlank() || brokenImageUrls[u] != true
+        } ?: false
+        val safeImg = if (imgOk) rawStageSnap.activeImageAsset else null
+        val diagOk = rawStageSnap.activeDiagramAsset?.let { a ->
+            if (a.assetType == "diagram_svg") true
+            else {
+                val u = proxyMironUrl(a.imageUrl)
+                u.isBlank() || brokenImageUrls[u] != true
+            }
+        } ?: false
+        val safeDiag = if (diagOk) rawStageSnap.activeDiagramAsset else null
+        val canExcerpt = rawStageSnap.activeBlockCue != null && !(safeDiag != null && safeImg != null)
+        rawStageSnap.copy(
+            activeImageAsset = safeImg,
+            activeDiagramAsset = safeDiag,
+            isDualStage = (safeDiag != null && safeImg != null) || (canExcerpt && (safeImg != null || safeDiag != null))
+        )
     }
     val (activeWordIdx, karaokeSnippet) = remember(words, karaokeChunks, wordToChunk, currentTime) {
         findActiveKaraokeSnippet(words, karaokeChunks, wordToChunk, currentTime)
@@ -141,16 +183,62 @@ fun MironStudioStage(
     var isNotesSheetOpen by remember { mutableStateOf(false) }
     var isOutlineOpen by remember { mutableStateOf(false) }
 
-    // Spotlight Takeaway Banner (auto-dwells for 2.8s when a new bullet fires)
+    // Ghost Auto-Hide Chrome (3.5s inactivity timer while actively playing)
+    var isChromeVisible by remember { mutableStateOf(true) }
+    var inactivityTick by remember { mutableIntStateOf(0) }
+    fun pokeChrome() {
+        isChromeVisible = true
+        inactivityTick++
+    }
+    LaunchedEffect(isChromeVisible) {
+        onChromeVisibilityChanged?.invoke(isChromeVisible)
+    }
+    LaunchedEffect(isPlaying, isBuffering, stageSnap.activeQuizCue, inactivityTick) {
+        if (stageSnap.activeQuizCue != null) {
+            isChromeVisible = false
+            return@LaunchedEffect
+        }
+        if (!isPlaying || isBuffering) {
+            isChromeVisible = true
+            return@LaunchedEffect
+        }
+        delay(3500L)
+        isChromeVisible = false
+    }
+
+    // Physical Flying Spotlight Takeaway State
     var spotlightBullet by remember { mutableStateOf<Pair<Int, String>?>(null) }
-    var lastBulletCount by remember(activeLesson.id) { mutableStateOf(0) }
+    var spotlightBounds by remember { mutableStateOf<Rect?>(null) }
+    var dockTargetBounds by remember { mutableStateOf<Rect?>(null) }
+    var flyingBullet by remember { mutableStateOf<Triple<Int, String, Rect>?>(null) }
+    var landedPulse by remember { mutableStateOf(false) }
+    var lastBulletCount by remember(activeLesson.id) { mutableIntStateOf(0) }
+
+    fun launchSpotlightFlight() {
+        val cur = spotlightBullet ?: return
+        val from = spotlightBounds
+        spotlightBullet = null
+        if (from != null && !from.isEmpty) {
+            flyingBullet = Triple(cur.first, cur.second, from)
+        } else {
+            landedPulse = true
+        }
+    }
+
+    LaunchedEffect(landedPulse) {
+        if (landedPulse) {
+            delay(850L)
+            landedPulse = false
+        }
+    }
+
     LaunchedEffect(stageSnap.activeBullets.size, activeLesson.id) {
         val sz = stageSnap.activeBullets.size
         if (sz > lastBulletCount && stageSnap.activeQuizCue == null && stageSnap.activeCardData == null) {
             spotlightBullet = (sz - 1) to stageSnap.activeBullets.last()
             lastBulletCount = sz
             delay(2800L)
-            spotlightBullet = null
+            launchSpotlightFlight()
         } else {
             lastBulletCount = sz
         }
@@ -176,6 +264,16 @@ fun MironStudioStage(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    if (isChromeVisible && isPlaying && !isBuffering) {
+                        isChromeVisible = false
+                    } else {
+                        pokeChrome()
+                    }
+                }
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             val quizCue = stageSnap.activeQuizCue
@@ -217,11 +315,19 @@ fun MironStudioStage(
                                     modifier = Modifier.weight(1f)
                                 )
                             } else {
-                                MironSpecimenImageCard(asset = diagAsset, modifier = Modifier.weight(1f))
+                                MironSpecimenImageCard(
+                                    asset = diagAsset,
+                                    onImageError = { broken -> brokenImageUrls[broken] = true },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                         if (imgAsset != null) {
-                            MironSpecimenImageCard(asset = imgAsset, modifier = Modifier.weight(1f))
+                            MironSpecimenImageCard(
+                                asset = imgAsset,
+                                onImageError = { broken -> brokenImageUrls[broken] = true },
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                         if (pageRow != null && blockCue != null && !(diagAsset != null && imgAsset != null)) {
                             MironTextbookStageView(
@@ -231,7 +337,8 @@ fun MironStudioStage(
                                 pageOffset = pageOffset,
                                 pageRow = pageRow,
                                 blockCue = blockCue,
-                                modifier = Modifier.weight(1f)
+                                singleBlockOnly = true,
+                                modifier = Modifier.weight(0.85f)
                             )
                         }
                     }
@@ -244,11 +351,19 @@ fun MironStudioStage(
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        MironSpecimenImageCard(asset = diagAsset, modifier = Modifier.fillMaxSize())
+                        MironSpecimenImageCard(
+                            asset = diagAsset,
+                            onImageError = { broken -> brokenImageUrls[broken] = true },
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
                 imgAsset != null -> {
-                    MironSpecimenImageCard(asset = imgAsset, modifier = Modifier.fillMaxSize())
+                    MironSpecimenImageCard(
+                        asset = imgAsset,
+                        onImageError = { broken -> brokenImageUrls[broken] = true },
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
                 pageRow != null && blockCue != null -> {
                     MironTextbookStageView(
@@ -317,26 +432,29 @@ fun MironStudioStage(
                 }
             }
 
-            // Spotlight Takeaway Overlay
+            // Spotlight Takeaway Overlay (measures bounds for physical flight to bottom dock)
             AnimatedVisibility(
                 visible = spotlightBullet != null,
                 enter = fadeIn() + slideInVertically { it / 3 },
-                exit = fadeOut() + slideOutVertically { it / 3 },
+                exit = fadeOut(androidx.compose.animation.core.tween(120)),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 14.dp)
+                    .padding(bottom = 52.dp)
             ) {
                 spotlightBullet?.let { (idx, rawText) ->
                     val (glyph, content) = parseBulletGlyphAndContent(rawText)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .onGloballyPositioned { coords ->
+                                spotlightBounds = coords.boundsInRoot()
+                            }
                             .sleekCard(
                                 shape = RoundedCornerShape(18.dp),
                                 containerColor = colors.surfaceElevated.copy(alpha = 0.97f),
                                 accentGlow = colors.accentTeal
                             )
-                            .clickable { spotlightBullet = null }
+                            .clickable { launchSpotlightFlight() }
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -398,9 +516,14 @@ fun MironStudioStage(
                     if (isNotesCollapsed) {
                         Row(
                             modifier = Modifier
+                                .onGloballyPositioned { coords -> dockTargetBounds = coords.boundsInRoot() }
                                 .clip(RoundedCornerShape(99.dp))
-                                .background(colors.surfaceElevated)
-                                .border(1.dp, colors.accentTeal.copy(alpha = 0.55f), RoundedCornerShape(99.dp))
+                                .background(if (landedPulse) colors.accentTeal.copy(alpha = 0.25f) else colors.surfaceElevated)
+                                .border(
+                                    if (landedPulse) 1.8.dp else 1.dp,
+                                    colors.accentTeal.copy(alpha = if (landedPulse) 1f else 0.55f),
+                                    RoundedCornerShape(99.dp)
+                                )
                                 .bounceClick { isNotesCollapsed = false }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -414,10 +537,11 @@ fun MironStudioStage(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .onGloballyPositioned { coords -> dockTargetBounds = coords.boundsInRoot() }
                                 .sleekCard(
                                     shape = RoundedCornerShape(14.dp),
-                                    containerColor = colors.surfaceElevated.copy(alpha = 0.96f),
-                                    accentGlow = colors.accentTeal.copy(alpha = 0.5f)
+                                    containerColor = if (landedPulse) colors.accentTeal.copy(alpha = 0.16f) else colors.surfaceElevated.copy(alpha = 0.96f),
+                                    accentGlow = if (landedPulse) colors.accentTeal else colors.accentTeal.copy(alpha = 0.5f)
                                 )
                                 .clickable { isNotesSheetOpen = true }
                                 .padding(horizontal = 12.dp, vertical = 9.dp),
@@ -449,12 +573,21 @@ fun MironStudioStage(
             }
         }
 
-        // --- BOTTOM STUDIO TRANSPORT DOCK ---
+        // --- BOTTOM STUDIO TRANSPORT DOCK (Ghost Auto-Hide) ---
+        AnimatedVisibility(
+            visible = isChromeVisible,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it }
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.surface)
                 .border(0.5.dp, colors.border)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { pokeChrome() }
                 .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -674,6 +807,57 @@ fun MironStudioStage(
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace
                     )
+                }
+            }
+        }
+        }
+    }
+
+    // Physical Arc-Flying Takeaway Card Animation
+    flyingBullet?.let { (idx, rawText, fromRect) ->
+        val progress = remember(idx, rawText) { Animatable(0f) }
+        val toRect = dockTargetBounds ?: Rect(
+            fromRect.left,
+            fromRect.bottom + 40f,
+            fromRect.right,
+            fromRect.bottom + 84f
+        )
+        LaunchedEffect(idx, rawText) {
+            progress.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
+            flyingBullet = null
+            landedPulse = true
+        }
+        val p = progress.value
+        val dx = (toRect.left - fromRect.left) * p
+        val arcLift = -42f * (4f * p * (1f - p))
+        val dy = (toRect.top - fromRect.top) * p + arcLift
+        val sx = 1f + ((toRect.width / fromRect.width.coerceAtLeast(1f)) - 1f) * p
+        val sy = 1f + ((toRect.height / fromRect.height.coerceAtLeast(1f)) - 1f) * p
+        val density = LocalDensity.current
+        val (glyph, content) = parseBulletGlyphAndContent(rawText)
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .offset { IntOffset((fromRect.left + dx).roundToInt(), (fromRect.top + dy).roundToInt()) }
+                    .width(with(density) { fromRect.width.toDp() })
+                    .graphicsLayer {
+                        scaleX = sx.coerceIn(0.25f, 1.05f)
+                        scaleY = sy.coerceIn(0.25f, 1.05f)
+                        alpha = (1f - p * 0.2f).coerceIn(0f, 1f)
+                    }
+                    .sleekCard(
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = colors.surfaceElevated,
+                        accentGlow = colors.accentTeal
+                    )
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(t("ml_key_takeaway", "KEY TAKEAWAY"), color = colors.accentTeal, fontFamily = FontFamily.Monospace, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(glyph, color = colors.accentTeal, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(content, color = colors.textPrimary, fontSize = 12.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
