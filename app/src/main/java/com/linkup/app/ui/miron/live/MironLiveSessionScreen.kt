@@ -184,7 +184,7 @@ fun MironLiveSessionScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            qaController.closeImmediately()
+            qaController.destroy()
             try { mediaPlayer.stop() } catch (_: Exception) {}
             try { mediaPlayer.release() } catch (_: Exception) {}
             onSpeakingChanged(false)
@@ -752,7 +752,10 @@ fun MironLiveSessionScreen(
 
                             when {
                                 diag != null -> {
-                                    val nodeCount = Regex("""data-node=["']([^"']+)["']""")
+                                    val metaNodeCount = try {
+                                        diag.metadata?.toString()?.let { org.json.JSONObject(it).optJSONArray("camera_nodes")?.length() } ?: 0
+                                    } catch (_: Exception) { 0 }
+                                    val nodeCount = if (metaNodeCount > 0) metaNodeCount else Regex("""data-node=["']([^"']+)["']""")
                                         .findAll(diag.contentPayload.orEmpty())
                                         .map { it.groupValues[1] }.distinct().count()
                                     qaController.openLectureSession(
